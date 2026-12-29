@@ -1,0 +1,42 @@
+open page error: Unexpected token '<<'
+shoal page error: Unexpected token '<<'
+kelp page error: Unexpected token '<<'
+shoal page error: R is not defined
+open page error: R is not defined
+kelp page error: R is not defined
+shoal page error: R is not defined
+kelp page error: R is not defined
+shoal page error: R is not defined
+open page error: R is not defined
+kelp page error: R is not defined
+open page error: R is not defined
+shoal page error: R is not defined
+kelp page error: R is not defined
+open page error: R is not defined
+shoal page error: R is not defined
+open page error: R is not defined
+kelp page error: R is not defined
+shoal page error: R is not defined
+open page error: R is not defined
+kelp page error: R is not defined
+shoal page error: R is not defined
+open page error: R is not defined
+kelp page error: R is not defined
+shoal page error: R is not defined
+open page error: R is not defined
+kelp page error: R is not defined
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+page.evaluate: ReferenceError: R is not defined
+    at Object.boot (http://127.0.0.1:33077/src/sys/main.js:208:5)
+    at async BUDGET (eval at evaluate (:311:30), <anonymous>:56:3)
+    at async <anonymous>:337:30
+    at play (/home/runner/work/hadal/hadal/tests/budget.mjs:77:28)
+    at async file:///home/runner/work/hadal/hadal/tests/budget.mjs:83:89
+    at async file:///home/runner/work/hadal/hadal/tests/budget.mjs:83:1 {
+  log: []
+}
+
+Node.js v24.24.0

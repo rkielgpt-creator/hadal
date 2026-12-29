@@ -1,0 +1,4234 @@
+[
+ {
+  "scene": "shoal:fight",
+  "pace": 11.0000026979655,
+  "js": [
+   6.899999999994179,
+   31.70000000001164,
+   61.29999999998836
+  ],
+  "parts": [
+   3.8999999999941792,
+   2.7999999999883585
+  ],
+  "made": 1178993.9039145908,
+  "main": [
+   186659.76666666666,
+   207551
+  ],
+  "mainD": [
+   68.15,
+   75
+  ],
+  "refl": [
+   22861.383333333335,
+   50016
+  ],
+  "reflD": [
+   15.876666666666667,
+   36
+  ],
+  "shadow": [
+   22109.44,
+   25700
+  ],
+  "calls": [
+   1054.5366666666666,
+   1465
+  ],
+  "asks": [
+   0.11,
+   3
+  ],
+  "up": [
+   380673.1533333333,
+   704648
+  ],
+  "touched": [
+   1435578.36,
+   5078196
+  ],
+  "passes": [
+   16.243333333333332,
+   22
+  ],
+  "moved": [
+   49513352.32,
+   58125256
+  ],
+  "dom": [
+   2.243333333333333,
+   7
+  ],
+  "who": {
+   "calls": [
+    [
+     86.1,
+     "bindVertexArray Mesh.draw gl.js:753 <  at M.draw (eval at evaluate (:311:30), <anonymous>:211:59)"
+    ],
+    [
+     72.1,
+     "uniform4fv Program.flush gl.js:250 <  at gl.<computed> [as drawElements] (eval at evaluate (:311:30), <anonymous>:176:45)"
+    ],
+    [
+     62.4,
+     "drawElementsInstanced Mesh.draw gl.js:756 <  at M.draw (eval at evaluate (:311:30), <anonymous>:211:59)"
+    ],
+    [
+     50.2,
+     "uniform4fv Program.flush gl.js:250 <  at gl.<computed> [as drawElementsInstanced] (eval at evaluate (:311:30), <anonymous>:176:45)"
+    ],
+    [
+     31.4,
+     "bindVertexArray Object.own carve.js:354 < Object.draw carve.js:343"
+    ],
+    [
+     26.6,
+     "drawElements Object.own carve.js:367 < Object.draw carve.js:343"
+    ],
+    [
+     23.7,
+     "drawElements Mesh.draw gl.js:757 <  at M.draw (eval at evaluate (:311:30), <anonymous>:211:59)"
+    ],
+    [
+     23.4,
+     "useProgram Program.use gl.js:175 < use render.js:587"
+    ],
+    [
+     12,
+     "uniform4fv Program.flush gl.js:250 <  at gl.<computed> [as drawArrays] (eval at evaluate (:311:30), <anonymous>:176:45)"
+    ],
+    [
+     11.8,
+     "activeTexture Program.set gl.js:187 < Object.drawScene render.js:642"
+    ],
+    [
+     11.8,
+     "bindTexture Program.set gl.js:188 < Object.drawScene render.js:642"
+    ],
+    [
+     10.8,
+     "uniform4fv Program.flush gl.js:250 <  at gl.<computed> [as drawArraysInstanced] (eval at evaluate (:311:30), <anonymous>:176:45)"
+    ],
+    [
+     9.6,
+     "activeTexture Program.set gl.js:187 < Object.wear section.js:1412"
+    ],
+    [
+     9.6,
+     "bindTexture Program.set gl.js:188 < Object.wear section.js:1412"
+    ],
+    [
+     9,
+     "activeTexture Program.set gl.js:187 < Object.drawCloths render.js:665"
+    ],
+    [
+     9,
+     "bindTexture Program.set gl.js:188 < Object.drawCloths render.js:665"
+    ],
+    [
+     7.5,
+     "bindVertexArray HeroCloth.draw anim.js:2435 < Object.drawCloths render.js:670"
+    ],
+    [
+     7.5,
+     "drawElements HeroCloth.draw anim.js:2436 < Object.drawCloths render.js:670"
+    ],
+    [
+     7.5,
+     "bindVertexArray Hide.draw wounds.js:891 < Object.drawScene render.js:649"
+    ],
+    [
+     7.5,
+     "drawElements Hide.draw wounds.js:893 < Object.drawScene render.js:649"
+    ],
+    [
+     7.4,
+     "activeTexture Program.set gl.js:187 < use render.js:598"
+    ],
+    [
+     7.4,
+     "bindTexture Program.set gl.js:188 < use render.js:598"
+    ],
+    [
+     4.8,
+     "drawElements Object.own carve.js:360 < Object.draw carve.js:343"
+    ],
+    [
+     4.7,
+     "useProgram Program.use gl.js:175 < com fx.js:314"
+    ],
+    [
+     4.7,
+     "vertexAttribPointer Swarm.run fish.js:777 < Swarm.draw fish.js:787"
+    ],
+    [
+     4.3,
+     "drawElements Object.draw tissue.js:3325 < Object.solid wounds.js:4014"
+    ],
+    [
+     4.1,
+     "vertexAttribPointer Swarm.run fish.js:777 < Swarm.draw fish.js:791"
+    ],
+    [
+     4,
+     "activeTexture Program.set gl.js:187 < Object.draw tissue.js:3322"
+    ],
+    [
+     4,
+     "bindTexture Program.set gl.js:188 < Object.draw tissue.js:3322"
+    ],
+    [
+     3.7,
+     "texSubImage2D Object.uploadBones render.js:1174 < Object.render render.js:774"
+    ],
+    [
+     3.6,
+     "vertexAttribPointer Object.from fx.js:219 < Object.drawFlecks fx.js:211"
+    ],
+    [
+     3.3,
+     "uniform3fv Program.set gl.js:220 < use render.js:597"
+    ],
+    [
+     3,
+     "bindBuffer HeroCloth.upload anim.js:2396 < HeroBody.finish herobody.js:674"
+    ],
+    [
+     3,
+     "bufferSubData HeroCloth.upload anim.js:2397 < HeroBody.finish herobody.js:674"
+    ],
+    [
+     3,
+     "uniform4fv Program.set gl.js:223 < Object.draw tissue.js:3309"
+    ],
+    [
+     3,
+     "uniform4fv Program.set gl.js:223 < Object.draw spill.js:2983"
+    ],
+    [
+     3,
+     "vertexAttrib4f as wounds.js:906 < Hide.open_ wounds.js:910"
+    ],
+    [
+     3,
+     "vertexAttrib4f as wounds.js:907 < Hide.open_ wounds.js:910"
+    ],
+    [
+     2.8,
+     "activeTexture Program.set gl.js:187 < Hide.bind wounds.js:877"
+    ],
+    [
+     2.8,
+     "bindTexture Program.set gl.js:188 < Hide.bind wounds.js:877"
+    ]
+   ],
+   "asks": [
+    [
+     0.1,
+     "clientWaitSync Object.look spill.js:1053 < Object.flush spill.js:829"
+    ],
+    [
+     0,
+     "fenceSync Object.look spill.js:1082 < Object.flush spill.js:829"
+    ],
+    [
+     0,
+     "getBufferSubData Object.look spill.js:1058 < Object.flush spill.js:829"
+    ],
+    [
+     0,
+     "isEnabled  127.0.0.1:45907 <  at Array.filter (<anonymous>)"
+    ]
+   ],
+   "touched": [
+    [
+     476352,
+     "Object.gather spill.js:2598 < Object.all spill.js:2749"
+    ],
+    [
+     270720,
+     "Object.gather spill.js:2653 < Object.all spill.js:2749"
+    ],
+    [
+     121897,
+     "Object.drawFlecks fx.js:200 < Object.draw fx.js:350"
+    ],
+    [
+     96000,
+     "Object.draw fx.js:345 < FX.draw wounds.js:4041"
+    ],
+    [
+     69792,
+     "Object.track render.js:1074 < Object.render render.js:799"
+    ],
+    [
+     54781.4,
+     "Object.lay tissue.js:3279 < Object.send wounds.js:4009"
+    ],
+    [
+     54516,
+     "HeroCloth.upload anim.js:2397 < HeroBody.finish herobody.js:674"
+    ],
+    [
+     50049.7,
+     "Object.upload wounds.js:153 < Object.send wounds.js:4007"
+    ],
+    [
+     46080,
+     "Object.send tissue.js:1125 < TisChain.make tissue.js:2173"
+    ],
+    [
+     40960,
+     "Object.send tissue.js:1125 < TisBit.make tissue.js:2576"
+    ],
+    [
+     26451.8,
+     "Object.uploadBones render.js:1174 < Object.render render.js:774"
+    ],
+    [
+     20864,
+     "Swarm.fill fish.js:750 < Swarm.step fish.js:660"
+    ],
+    [
+     20605.4,
+     "Swarm.fill fish.js:751 < Swarm.step fish.js:660"
+    ],
+    [
+     15360,
+     "Object.draw debris.js:345 < Object.solid wounds.js:4013"
+    ],
+    [
+     10752,
+     "Object.draw spill.js:3176 < FX.draw wounds.js:4042"
+    ],
+    [
+     10485.8,
+     "Object.drawFlecks fx.js:200 < Object.draw fx.js:341"
+    ],
+    [
+     5664,
+     "Trail.draw fx.js:618 < Object.draw fx.js:342"
+    ],
+    [
+     5120,
+     "Object.draw spill.js:569 < Object.stamp spill.js:612"
+    ],
+    [
+     5120,
+     "Object.send tissue.js:1125 < TisChunk.make tissue.js:2718"
+    ],
+    [
+     5120,
+     "Object.send tissue.js:1125 < TisSheet.make tissue.js:1466"
+    ],
+    [
+     3481.6,
+     "Object.draw spill.js:1579 < Object.hang spill.js:2787"
+    ],
+    [
+     3145.4,
+     "Object.send shared.js:103 < Object.share render.js:392"
+    ]
+   ],
+   "passes": [
+    [
+     2,
+     "ripple fsTri gl.js:396 < Object.ripples render.js:704"
+    ],
+    [
+     1,
+     "dcloth HeroCloth.draw anim.js:2436 < Object.drawCloths render.js:670"
+    ],
+    [
+     1,
+     "clothA HeroCloth.draw anim.js:2436 < Object.drawCloths render.js:670"
+    ],
+    [
+     1,
+     "contact Object.drawContact ground.js:692 < Object.render render.js:839"
+    ],
+    [
+     1,
+     "vol fsTri gl.js:396 < Object.render render.js:856"
+    ],
+    [
+     1,
+     "vblur fsTri gl.js:396 < Object.render render.js:859"
+    ],
+    [
+     1,
+     "bead Object.gather spill.js:2656 < Object.all spill.js:2749"
+    ],
+    [
+     1,
+     "comp fsTri gl.js:396 < Object.render render.js:875"
+    ],
+    [
+     1,
+     "tsr fsTri gl.js:396 < Object.addUp render.js:1100"
+    ],
+    [
+     1,
+     "down fsTri gl.js:396 < Object.render render.js:890"
+    ],
+    [
+     1,
+     "glow fsTri gl.js:396 < Object.render render.js:896"
+    ],
+    [
+     1,
+     "grade fsTri gl.js:396 < Object.render render.js:932"
+    ],
+    [
+     1,
+     "keen fsTri gl.js:396 < Object.render render.js:938"
+    ],
+    [
+     0.7,
+     "flow fsTri gl.js:396 < Object.flow spill.js:727"
+    ],
+    [
+     0.5,
+     "rclothA HeroCloth.draw anim.js:2436 < Object.drawCloths render.js:670"
+    ],
+    [
+     0.3,
+     "dry fsTri gl.js:396 < Object.dry spill.js:981"
+    ],
+    [
+     0.3,
+     "laid fsTri gl.js:396 < Object.laid spill.js:801"
+    ],
+    [
+     0.2,
+     "keen Object.dry spill.js:977 < Object.flush spill.js:935"
+    ],
+    [
+     0.2,
+     "pour fsTri gl.js:396 <  127.0.0.1:45907"
+    ],
+    [
+     0.1,
+     "stamp Object.draw spill.js:572 < Object.stamp spill.js:612"
+    ],
+    [
+     0,
+     "dinst Mesh.draw gl.js:756 <  at M.draw (eval at evaluate (:311:30), <anonymous>:211:59)"
+    ],
+    [
+     0,
+     "lying fsTri gl.js:396 < Object.look spill.js:1078"
+    ]
+   ],
+   "MB moved": [
+    [
+     13.6,
+     "tsr fsTri gl.js:396 < Object.addUp render.js:1100"
+    ],
+    [
+     6.3,
+     "clothA HeroCloth.draw anim.js:2436 < Object.drawCloths render.js:670"
+    ],
+    [
+     4.2,
+     "comp fsTri gl.js:396 < Object.render render.js:875"
+    ],
+    [
+     4.2,
+     "laid fsTri gl.js:396 < Object.laid spill.js:801"
+    ],
+    [
+     3.4,
+     "grade fsTri gl.js:396 < Object.render render.js:932"
+    ],
+    [
+     3.4,
+     "keen fsTri gl.js:396 < Object.render render.js:938"
+    ],
+    [
+     3.2,
+     "bead Object.gather spill.js:2656 < Object.all spill.js:2749"
+    ],
+    [
+     3,
+     "pour fsTri gl.js:396 <  127.0.0.1:45907"
+    ],
+    [
+     2.1,
+     "dcloth HeroCloth.draw anim.js:2436 < Object.drawCloths render.js:670"
+    ],
+    [
+     2.1,
+     "dry fsTri gl.js:396 < Object.dry spill.js:981"
+    ],
+    [
+     1.2,
+     "stamp Object.draw spill.js:572 < Object.stamp spill.js:612"
+    ],
+    [
+     0.6,
+     "vol fsTri gl.js:396 < Object.render render.js:856"
+    ],
+    [
+     0.5,
+     "ripple fsTri gl.js:396 < Object.ripples render.js:704"
+    ],
+    [
+     0.4,
+     "vblur fsTri gl.js:396 < Object.render render.js:859"
+    ],
+    [
+     0.4,
+     "flow fsTri gl.js:396 < Object.flow spill.js:727"
+    ],
+    [
+     0.2,
+     "rclothA HeroCloth.draw anim.js:2436 < Object.drawCloths render.js:670"
+    ],
+    [
+     0.2,
+     "down fsTri gl.js:396 < Object.render render.js:890"
+    ],
+    [
+     0.2,
+     "glow fsTri gl.js:396 < Object.render render.js:896"
+    ],
+    [
+     0.1,
+     "contact Object.drawContact ground.js:692 < Object.render render.js:839"
+    ],
+    [
+     0,
+     "keen Object.dry spill.js:977 < Object.flush spill.js:935"
+    ],
+    [
+     0,
+     "dinst Mesh.draw gl.js:756 <  at M.draw (eval at evaluate (:311:30), <anonymous>:211:59)"
+    ],
+    [
+     0,
+     "lying fsTri gl.js:396 < Object.look spill.js:1078"
+    ]
+   ],
+   "thousand pixels": [
+    [
+     1048.6,
+     "dcloth HeroCloth.draw anim.js:2436 < Object.drawCloths render.js:670"
+    ],
+    [
+     849.5,
+     "tsr fsTri gl.js:396 < Object.addUp render.js:1100"
+    ],
+    [
+     849.5,
+     "grade fsTri gl.js:396 < Object.render render.js:932"
+    ],
+    [
+     849.5,
+     "keen fsTri gl.js:396 < Object.render render.js:938"
+    ],
+    [
+     527,
+     "clothA HeroCloth.draw anim.js:2436 < Object.drawCloths render.js:670"
+    ],
+    [
+     527,
+     "comp fsTri gl.js:396 < Object.render render.js:875"
+    ],
+    [
+     262.1,
+     "dry fsTri gl.js:396 < Object.dry spill.js:981"
+    ],
+    [
+     262.1,
+     "laid fsTri gl.js:396 < Object.laid spill.js:801"
+    ],
+    [
+     200.1,
+     "bead Object.gather spill.js:2656 < Object.all spill.js:2749"
+    ],
+    [
+     185.2,
+     "pour fsTri gl.js:396 <  127.0.0.1:45907"
+    ],
+    [
+     131.4,
+     "contact Object.drawContact ground.js:692 < Object.render render.js:839"
+    ],
+    [
+     131.1,
+     "ripple fsTri gl.js:396 < Object.ripples render.js:704"
+    ],
+    [
+     76.9,
+     "stamp Object.draw spill.js:572 < Object.stamp spill.js:612"
+    ],
+    [
+     52.9,
+     "vol fsTri gl.js:396 < Object.render render.js:856"
+    ],
+    [
+     52.9,
+     "vblur fsTri gl.js:396 < Object.render render.js:859"
+    ],
+    [
+     52.9,
+     "down fsTri gl.js:396 < Object.render render.js:890"
+    ],
+    [
+     52.9,
+     "glow fsTri gl.js:396 < Object.render render.js:896"
+    ],
+    [
+     26.8,
+     "rclothA HeroCloth.draw anim.js:2436 < Object.drawCloths render.js:670"
+    ],
+    [
+     25.8,
+     "flow fsTri gl.js:396 < Object.flow spill.js:727"
+    ],
+    [
+     4,
+     "keen Object.dry spill.js:977 < Object.flush spill.js:935"
+    ],
+    [
+     0.7,
+     "dinst Mesh.draw gl.js:756 <  at M.draw (eval at evaluate (:311:30), <anonymous>:211:59)"
+    ],
+    [
+     0.2,
+     "lying fsTri gl.js:396 < Object.look spill.js:1078"
+    ]
+   ],
+   "dom": [
+    [
+     1.1,
+     "foe gauge attributes style"
+    ],
+    [
+     0.4,
+     "B attributes style"
+    ],
+    [
+     0.4,
+     "I attributes style"
+    ],
+    [
+     0.1,
+     "due attributes style"
+    ],
+    [
+     0.1,
+     "low attributes style"
+    ],
+    [
+     0.1,
+     "EM attributes style"
+    ],
+    [
+     0,
+     "U attributes style"
+    ],
+    [
+     0,
+     "#hint attributes class"
+    ],
+    [
+     0,
+     "#st attributes class"
+    ],
+    [
+     0,
+     "#hint childList "
+    ],
+    [
+     0,
+     "due attributes class"
+    ],
+    [
+     0,
+     "#say attributes class"
+    ],
+    [
+     0,
+     "#nc attributes class"
+    ],
+    [
+     0,
+     "foe gauge attributes class"
+    ],
+    [
+     0,
+     "#notes attributes hidden"
+    ],
+    [
+     0,
+     "sub radio childList "
+    ]
+   ],
+   "large": [
+    [
+     0,
+     "1.5 MB Object.send tissue.js:1125 < TisChain.make tissue.js:2173"
+    ],
+    [
+     0,
+     "1.5 MB Object.send tissue.js:1125 < TisBit.make tissue.js:2576"
+    ],
+    [
+     0,
+     "1.5 MB Object.send tissue.js:1125 < TisChunk.make tissue.js:2718"
+    ],
+    [
+     0,
+     "1.5 MB Object.send tissue.js:1125 < TisSheet.make tissue.js:1466"
+    ]
+   ],
+   "triangles": [
+    [
+     18815.8,
+     "Hide.draw wounds.js:892 < Object.drawScene render.js:649"
+    ],
+    [
+     16672.7,
+     "Object.own carve.js:363 < Object.draw carve.js:343"
+    ],
+    [
+     13500,
+     "hero"
+    ],
+    [
+     11870.7,
+     "ground, in squares"
+    ],
+    [
+     8488,
+     "mourner"
+    ],
+    [
+     8487.3,
+     "Object.draw tissue.js:3324 < Object.solid wounds.js:4014"
+    ],
+    [
+     7764,
+     "Swarm.run fish.js:780 < Swarm.draw fish.js:791"
+    ],
+    [
+     6988.8,
+     "kelp farthest"
+    ],
+    [
+     6235.1,
+     "Object.run undergrowth.js:587 < Object.draw undergrowth.js:627"
+    ],
+    [
+     5833,
+     "beacon"
+    ],
+    [
+     5636.2,
+     "Mesh.part gl.js:794 < Object.draw skyline.js:112"
+    ],
+    [
+     5610.5,
+     "choir"
+    ],
+    [
+     5498.2,
+     "Object.run undergrowth.js:587 < Object.draw undergrowth.js:625"
+    ],
+    [
+     4269.2,
+     "rock2"
+    ],
+    [
+     4204.2,
+     "fan farthest"
+    ],
+    [
+     2582,
+     "other"
+    ],
+    [
+     2424.8,
+     "choirTenor"
+    ],
+    [
+     2408.3,
+     "rock0 coarse"
+    ],
+    [
+     2373.3,
+     "anemone farthest"
+    ],
+    [
+     2062.3,
+     "tubes farthest"
+    ],
+    [
+     1978.9,
+     "rock1 far"
+    ],
+    [
+     1976.2,
+     "Swarm.run fish.js:780 < Swarm.draw fish.js:790"
+    ],
+    [
+     1836.4,
+     "slab1 far"
+    ],
+    [
+     1782.7,
+     "rock1"
+    ],
+    [
+     1764.5,
+     "rock2 farthest"
+    ],
+    [
+     1758.3,
+     "rock2 coarse"
+    ],
+    [
+     1699.3,
+     "rock0 far"
+    ],
+    [
+     1698,
+     "candles"
+    ],
+    [
+     1613.6,
+     "gravel farthest"
+    ],
+    [
+     1607.2,
+     "gravel coarse"
+    ],
+    [
+     1578.7,
+     "kelp coarse"
+    ],
+    [
+     1560,
+     "chain"
+    ],
+    [
+     1500,
+     "fluke"
+    ],
+    [
+     1360.7,
+     "rock0 farthest"
+    ],
+    [
+     1330,
+     "sty_line"
+    ],
+    [
+     1213,
+     "fan coarse"
+    ],
+    [
+     1209.1,
+     "rock1 coarse"
+    ],
+    [
+     1121.5,
+     "branch farthest"
+    ],
+    [
+     1028.6,
+     "rock1 farthest"
+    ],
+    [
+     1002.3,
+     "vertebra farthest"
+    ]
+   ],
+   "triangles in the shadows": [
+    [
+     5229,
+     "Hide.draw wounds.js:892 < Object.drawScene render.js:649"
+    ],
+    [
+     3749,
+     "Swarm.run fish.js:780 < Swarm.draw fish.js:787"
+    ],
+    [
+     3236,
+     "choir far"
+    ],
+    [
+     2550,
+     "hero far"
+    ],
+    [
+     2123,
+     "mourner far"
+    ],
+    [
+     1763.5,
+     "Object.own carve.js:359 < Object.draw carve.js:343"
+    ],
+    [
+     1754.8,
+     "Object.own carve.js:363 < Object.draw carve.js:343"
+    ],
+    [
+     696,
+     "chain far"
+    ],
+    [
+     372,
+     "lantern far"
+    ],
+    [
+     322.2,
+     "choirTenor far"
+    ],
+    [
+     268,
+     "fluke far"
+    ],
+    [
+     46,
+     "sty_line far"
+    ]
+   ],
+   "triangles in the mirror": [
+    [
+     3891,
+     "kelp farthest"
+    ],
+    [
+     3384.3,
+     "Object.own carve.js:363 < Object.draw carve.js:343"
+    ],
+    [
+     2615.7,
+     "Hide.draw wounds.js:892 < Object.drawScene render.js:649"
+    ],
+    [
+     2459.1,
+     "Mesh.part gl.js:794 < Object.draw skyline.js:112"
+    ],
+    [
+     1940.1,
+     "fan farthest"
+    ],
+    [
+     1168.9,
+     "rock2 farthest"
+    ],
+    [
+     1035.5,
+     "tubes farthest"
+    ],
+    [
+     912.1,
+     "rock0 farthest"
+    ],
+    [
+     825.8,
+     "anemone farthest"
+    ],
+    [
+     741.6,
+     "rock1 farthest"
+    ],
+    [
+     586.5,
+     "hero farthest"
+    ],
+    [
+     551.3,
+     "branch farthest"
+    ],
+    [
+     365.6,
+     "saint farthest"
+    ],
+    [
+     361,
+     "mourner farthest"
+    ],
+    [
+     303.6,
+     "ship farthest"
+    ],
+    [
+     238.1,
+     "vertebra farthest"
+    ],
+    [
+     184.6,
+     "Swarm.run fish.js:780 < Swarm.draw fish.js:788"
+    ],
+    [
+     165.2,
+     "choir farthest"
+    ],
+    [
+     160,
+     "chain farthest"
+    ],
+    [
+     154.6,
+     "pillarA farthest"
+    ],
+    [
+     113.7,
+     "candles farthest"
+    ],
+    [
+     111.8,
+     "spire farthest"
+    ]
+   ],
+   "how far the levels are drawn in (R.thrift; 100: not at all)": [
+    [
+     36,
+     "on average"
+    ]
+   ],
+   "calls, in the picture with the most of them (1465)": [
+    [
+     103,
+     "bindVertexArray Mesh.draw gl.js:753 <  at M.draw (eval at evaluate (:311:30), <anonymous>:211:59)"
+    ],
+    [
+     79,
+     "uniform4fv Program.flush gl.js:250 <  at gl.<computed> [as drawElements] (eval at evaluate (:311:30), <anonymous>:176:45)"
+    ],
+    [
+     79,
+     "drawElementsInstanced Mesh.draw gl.js:756 <  at M.draw (eval at evaluate (:311:30), <anonymous>:211:59)"
+    ],
+    [
+     68,
+     "uniform4fv Program.flush gl.js:250 <  at gl.<computed> [as drawElementsInstanced] (eval at evaluate (:311:30), <anonymous>:176:45)"
+    ],
+    [
+     34,
+     "bindVertexArray Object.own carve.js:354 < Object.draw carve.js:343"
+    ],
+    [
+     30,
+     "enableVertexAttribArray CarveMesh.mesh carve.js:294 < Object.steps carve.js:550"
+    ],
+    [
+     29,
+     "drawElements Object.own carve.js:367 < Object.draw carve.js:343"
+    ],
+    [
+     25,
+     "useProgram Program.use gl.js:175 < use render.js:587"
+    ],
+    [
+     24,
+     "drawElements Mesh.draw gl.js:757 <  at M.draw (eval at evaluate (:311:30), <anonymous>:211:59)"
+    ],
+    [
+     20,
+     "deleteBuffer Object.free carve.js:381 < Object.steps carve.js:550"
+    ],
+    [
+     12,
+     "activeTexture Program.set gl.js:187 < Object.drawCloths render.js:665"
+    ],
+    [
+     12,
+     "bindTexture Program.set gl.js:188 < Object.drawCloths render.js:665"
+    ]
+   ]
+  },
+  "late": []
+ },
+ {
+  "scene": "kelp:fight",
+  "pace": 19.600002697942216,
+  "js": [
+   12.799999999988358,
+   41.40000000002328,
+   64.59999999997672
+  ],
+  "parts": [
+   7.5,
+   5
+  ],
+  "made": 1238722.1763485477,
+  "main": [
+   249989.45,
+   262463
+  ],
+  "mainD": [
+   89.88666666666667,
+   95
+  ],
+  "refl": [
+   17630.453333333335,
+   37417
+  ],
+  "reflD": [
+   34.99666666666667,
+   74
+  ],
+  "shadow": [
+   28718.396666666667,
+   30914
+  ],
+  "calls": [
+   1264.9933333333333,
+   1566
+  ],
+  "asks": [
+   0.09,
+   3
+  ],
+  "up": [
+   472349.25333333336,
+   1452244
+  ],
+  "touched": [
+   946229.98,
+   3186636
+  ],
+  "passes": [
+   16.433333333333334,
+   21
+  ],
+  "moved": [
+   49570477.86666667,
+   58076104
+  ],
+  "dom": [
+   1.9033333333333333,
+   5
+  ],
+  "who": {
+   "calls": [
+    [
+     136.1,
+     "bindVertexArray Mesh.draw gl.js:753 <  at M.draw (eval at evaluate (:311:30), <anonymous>:211:59)"
+    ],
+    [
+     113.8,
+     "uniform4fv Program.flush gl.js:250 <  at gl.<computed> [as drawElements] (eval at evaluate (:311:30), <anonymous>:176:45)"
+    ],
+    [
+     80.9,
+     "uniform4fv Program.flush gl.js:250 <  at gl.<computed> [as drawElementsInstanced] (eval at evaluate (:311:30), <anonymous>:176:45)"
+    ],
+    [
+     79.9,
+     "drawElementsInstanced Mesh.draw gl.js:756 <  at M.draw (eval at evaluate (:311:30), <anonymous>:211:59)"
+    ],
+    [
+     56.3,
+     "drawElements Mesh.draw gl.js:757 <  at M.draw (eval at evaluate (:311:30), <anonymous>:211:59)"
+    ],
+    [
+     37.9,
+     "useProgram Program.use gl.js:175 < use render.js:587"
+    ],
+    [
+     21.9,
+     "bindVertexArray Object.own carve.js:354 < Object.draw carve.js:343"
+    ],
+    [
+     20.9,
+     "drawElements Object.own carve.js:367 < Object.draw carve.js:343"
+    ],
+    [
+     15.5,
+     "uniform4fv Program.flush gl.js:250 <  at gl.<computed> [as drawArrays] (eval at evaluate (:311:30), <anonymous>:176:45)"
+    ],
+    [
+     15,
+     "activeTexture Program.set gl.js:187 < Object.drawCloths render.js:665"
+    ],
+    [
+     15,
+     "bindTexture Program.set gl.js:188 < Object.drawCloths render.js:665"
+    ],
+    [
+     14.4,
+     "bindVertexArray Hide.draw wounds.js:891 < Object.drawScene render.js:649"
+    ],
+    [
+     14.4,
+     "drawElements Hide.draw wounds.js:893 < Object.drawScene render.js:649"
+    ],
+    [
+     12.5,
+     "bindVertexArray HeroCloth.draw anim.js:2435 < Object.drawCloths render.js:670"
+    ],
+    [
+     12.5,
+     "drawElements HeroCloth.draw anim.js:2436 < Object.drawCloths render.js:670"
+    ],
+    [
+     12.1,
+     "uniform4fv Program.flush gl.js:250 <  at gl.<computed> [as drawArraysInstanced] (eval at evaluate (:311:30), <anonymous>:176:45)"
+    ],
+    [
+     9.7,
+     "activeTexture Program.set gl.js:187 < use render.js:598"
+    ],
+    [
+     9.7,
+     "bindTexture Program.set gl.js:188 < use render.js:598"
+    ],
+    [
+     8.4,
+     "activeTexture Program.set gl.js:187 < Object.drawScene render.js:642"
+    ],
+    [
+     8.4,
+     "bindTexture Program.set gl.js:188 < Object.drawScene render.js:642"
+    ],
+    [
+     8,
+     "activeTexture Program.set gl.js:187 < Object.wear section.js:1412"
+    ],
+    [
+     8,
+     "bindTexture Program.set gl.js:188 < Object.wear section.js:1412"
+    ],
+    [
+     7.3,
+     "vertexAttribPointer Object.from fx.js:219 < Object.drawFlecks fx.js:211"
+    ],
+    [
+     6.8,
+     "bindVertexArray Object.drawGrains ground.js:850 < Object.drawLoose ground.js:828"
+    ],
+    [
+     6.4,
+     "bindVertexArray Mesh.squares gl.js:784 <  at M.squares (eval at evaluate (:311:30), <anonymous>:212:59)"
+    ],
+    [
+     6.4,
+     "uniform4fv Program.flush gl.js:250 < Mesh.squares gl.js:787"
+    ],
+    [
+     6.4,
+     "multiDraw Mesh.squares gl.js:788 <  at M.squares (eval at evaluate (:311:30), <anonymous>:212:59)"
+    ],
+    [
+     6,
+     "bindVertexArray Object.own carve.js:354 < Object.draw carve.js:350"
+    ],
+    [
+     5,
+     "drawArrays Object.drawGrains ground.js:853 < Object.drawLoose ground.js:828"
+    ],
+    [
+     5,
+     "disable Object.drawGround ground.js:784 < Object.drawScene render.js:656"
+    ],
+    [
+     5,
+     "enable Object.drawGround ground.js:786 < Object.drawScene render.js:656"
+    ],
+    [
+     4.7,
+     "vertexAttrib4f as wounds.js:906 < Hide.open_ wounds.js:910"
+    ],
+    [
+     4.7,
+     "vertexAttrib4f as wounds.js:907 < Hide.open_ wounds.js:910"
+    ],
+    [
+     4.7,
+     "activeTexture Program.set gl.js:187 < Object.wear section.js:1410"
+    ],
+    [
+     4.7,
+     "bindTexture Program.set gl.js:188 < Object.wear section.js:1410"
+    ],
+    [
+     4.6,
+     "useProgram Program.use gl.js:175 < com fx.js:314"
+    ],
+    [
+     4,
+     "texSubImage2D Object.uploadBones render.js:1174 < Object.render render.js:774"
+    ],
+    [
+     4,
+     "vertexAttribPointer Swarm.run fish.js:777 < Swarm.draw fish.js:787"
+    ],
+    [
+     4,
+     "vertexAttribPointer Swarm.run fish.js:777 < Swarm.draw fish.js:791"
+    ],
+    [
+     3.7,
+     "uniform4fv Program.set gl.js:223 < Object.draw tissue.js:3309"
+    ]
+   ],
+   "asks": [
+    [
+     0,
+     "clientWaitSync Object.look spill.js:1053 < Object.flush spill.js:829"
+    ],
+    [
+     0,
+     "isEnabled  127.0.0.1:45907 <  at Array.filter (<anonymous>)"
+    ],
+    [
+     0,
+     "getBufferSubData Object.look spill.js:1058 < Object.flush spill.js:829"
+    ],
+    [
+     0,
+     "fenceSync Object.look spill.js:1082 < Object.flush spill.js:829"
+    ]
+   ],
+   "touched": [
+    [
+     225600,
+     "Object.gather spill.js:2653 < Object.all spill.js:2749"
+    ],
+    [
+     156043.9,
+     "Object.upload wounds.js:153 < Object.send wounds.js:4007"
+    ],
+    [
+     96000,
+     "Object.draw fx.js:345 < FX.draw wounds.js:4041"
+    ],
+    [
+     94464,
+     "Object.gather spill.js:2598 < Object.all spill.js:2749"
+    ],
+    [
+     86507.5,
+     "Object.drawFlecks fx.js:200 < Object.draw fx.js:350"
+    ],
+    [
+     73824,
+     "Object.track render.js:1074 < Object.render render.js:799"
+    ],
+    [
+     54516,
+     "HeroCloth.upload anim.js:2397 < HeroBody.finish herobody.js:674"
+    ],
+    [
+     49920,
+     "Object.lay tissue.js:3279 < Object.send wounds.js:4009"
+    ],
+    [
+     31214.7,
+     "Object.uploadBones render.js:1174 < Object.render render.js:774"
+    ],
+    [
+     26869.8,
+     "Object.drawFlecks fx.js:200 < Object.draw fx.js:341"
+    ],
+    [
+     15360,
+     "Object.draw debris.js:345 < Object.solid wounds.js:4013"
+    ],
+    [
+     10240,
+     "Object.send tissue.js:1125 < TisSheet.make tissue.js:1466"
+    ],
+    [
+     5161,
+     "Object.draw spill.js:3176 < FX.draw wounds.js:4042"
+    ],
+    [
+     5024,
+     "Trail.draw fx.js:618 < Object.draw fx.js:342"
+    ],
+    [
+     4778.7,
+     "Object.draw spill.js:569 < Object.stamp spill.js:612"
+    ],
+    [
+     3262.7,
+     "Hide.flush wounds.js:870 < Object.send wounds.js:4008"
+    ],
+    [
+     3135,
+     "Object.send shared.js:103 < Object.share render.js:392"
+    ],
+    [
+     1324.4,
+     "Object.draw spill.js:1579 < Object.hang spill.js:2787"
+    ],
+    [
+     286.7,
+     "Object.paint section.js:1377 < Object.close section.js:218"
+    ],
+    [
+     130.5,
+     "Object.trim carve.js:885 < B.fit carve.js:599"
+    ],
+    [
+     130.5,
+     "Object.trim carve.js:890 < B.fit carve.js:599"
+    ],
+    [
+     12.3,
+     "Object.index tissue.js:3248 < Object.lay tissue.js:3272"
+    ]
+   ],
+   "passes": [
+    [
+     2,
+     "ripple fsTri gl.js:396 < Object.ripples render.js:704"
+    ],
+    [
+     1,
+     "dcloth HeroCloth.draw anim.js:2436 < Object.drawCloths render.js:670"
+    ],
+    [
+     1,
+     "clothA HeroCloth.draw anim.js:2436 < Object.drawCloths render.js:670"
+    ],
+    [
+     1,
+     "contact Object.drawContact ground.js:692 < Object.render render.js:839"
+    ],
+    [
+     1,
+     "vol fsTri gl.js:396 < Object.render render.js:856"
+    ],
+    [
+     1,
+     "vblur fsTri gl.js:396 < Object.render render.js:859"
+    ],
+    [
+     1,
+     "bead Object.gather spill.js:2656 < Object.all spill.js:2749"
+    ],
+    [
+     1,
+     "comp fsTri gl.js:396 < Object.render render.js:875"
+    ],
+    [
+     1,
+     "tsr fsTri gl.js:396 < Object.addUp render.js:1100"
+    ],
+    [
+     1,
+     "down fsTri gl.js:396 < Object.render render.js:890"
+    ],
+    [
+     1,
+     "glow fsTri gl.js:396 < Object.render render.js:896"
+    ],
+    [
+     1,
+     "grade fsTri gl.js:396 < Object.render render.js:932"
+    ],
+    [
+     1,
+     "keen fsTri gl.js:396 < Object.render render.js:938"
+    ],
+    [
+     0.9,
+     "flow fsTri gl.js:396 < Object.flow spill.js:727"
+    ],
+    [
+     0.5,
+     "rclothA HeroCloth.draw anim.js:2436 < Object.drawCloths render.js:670"
+    ],
+    [
+     0.3,
+     "dry fsTri gl.js:396 < Object.dry spill.js:981"
+    ],
+    [
+     0.3,
+     "laid fsTri gl.js:396 < Object.laid spill.js:801"
+    ],
+    [
+     0.2,
+     "keen Object.dry spill.js:977 < Object.flush spill.js:935"
+    ],
+    [
+     0.2,
+     "pour fsTri gl.js:396 <  127.0.0.1:45907"
+    ],
+    [
+     0,
+     "stamp Object.draw spill.js:572 < Object.stamp spill.js:612"
+    ],
+    [
+     0,
+     "dplain Mesh.draw gl.js:757 <  at M.draw (eval at evaluate (:311:30), <anonymous>:211:59)"
+    ],
+    [
+     0,
+     "lying fsTri gl.js:396 < Object.look spill.js:1078"
+    ]
+   ],
+   "MB moved": [
+    [
+     13.6,
+     "tsr fsTri gl.js:396 < Object.addUp render.js:1100"
+    ],
+    [
+     6.3,
+     "clothA HeroCloth.draw anim.js:2436 < Object.drawCloths render.js:670"
+    ],
+    [
+     4.2,
+     "comp fsTri gl.js:396 < Object.render render.js:875"
+    ],
+    [
+     4.2,
+     "laid fsTri gl.js:396 < Object.laid spill.js:801"
+    ],
+    [
+     3.7,
+     "pour fsTri gl.js:396 <  127.0.0.1:45907"
+    ],
+    [
+     3.4,
+     "grade fsTri gl.js:396 < Object.render render.js:932"
+    ],
+    [
+     3.4,
+     "keen fsTri gl.js:396 < Object.render render.js:938"
+    ],
+    [
+     3.2,
+     "bead Object.gather spill.js:2656 < Object.all spill.js:2749"
+    ],
+    [
+     2.1,
+     "dcloth HeroCloth.draw anim.js:2436 < Object.drawCloths render.js:670"
+    ],
+    [
+     2.1,
+     "dry fsTri gl.js:396 < Object.dry spill.js:981"
+    ],
+    [
+     0.6,
+     "vol fsTri gl.js:396 < Object.render render.js:856"
+    ],
+    [
+     0.5,
+     "flow fsTri gl.js:396 < Object.flow spill.js:727"
+    ],
+    [
+     0.5,
+     "ripple fsTri gl.js:396 < Object.ripples render.js:704"
+    ],
+    [
+     0.4,
+     "vblur fsTri gl.js:396 < Object.render render.js:859"
+    ],
+    [
+     0.4,
+     "stamp Object.draw spill.js:572 < Object.stamp spill.js:612"
+    ],
+    [
+     0.2,
+     "rclothA HeroCloth.draw anim.js:2436 < Object.drawCloths render.js:670"
+    ],
+    [
+     0.2,
+     "down fsTri gl.js:396 < Object.render render.js:890"
+    ],
+    [
+     0.2,
+     "glow fsTri gl.js:396 < Object.render render.js:896"
+    ],
+    [
+     0.1,
+     "contact Object.drawContact ground.js:692 < Object.render render.js:839"
+    ],
+    [
+     0,
+     "keen Object.dry spill.js:977 < Object.flush spill.js:935"
+    ],
+    [
+     0,
+     "dplain Mesh.draw gl.js:757 <  at M.draw (eval at evaluate (:311:30), <anonymous>:211:59)"
+    ],
+    [
+     0,
+     "lying fsTri gl.js:396 < Object.look spill.js:1078"
+    ]
+   ],
+   "thousand pixels": [
+    [
+     1048.6,
+     "dcloth HeroCloth.draw anim.js:2436 < Object.drawCloths render.js:670"
+    ],
+    [
+     849.5,
+     "tsr fsTri gl.js:396 < Object.addUp render.js:1100"
+    ],
+    [
+     849.5,
+     "grade fsTri gl.js:396 < Object.render render.js:932"
+    ],
+    [
+     849.5,
+     "keen fsTri gl.js:396 < Object.render render.js:938"
+    ],
+    [
+     527,
+     "clothA HeroCloth.draw anim.js:2436 < Object.drawCloths render.js:670"
+    ],
+    [
+     527,
+     "comp fsTri gl.js:396 < Object.render render.js:875"
+    ],
+    [
+     262.1,
+     "dry fsTri gl.js:396 < Object.dry spill.js:981"
+    ],
+    [
+     262.1,
+     "laid fsTri gl.js:396 < Object.laid spill.js:801"
+    ],
+    [
+     234.2,
+     "pour fsTri gl.js:396 <  127.0.0.1:45907"
+    ],
+    [
+     200.1,
+     "bead Object.gather spill.js:2656 < Object.all spill.js:2749"
+    ],
+    [
+     131.4,
+     "contact Object.drawContact ground.js:692 < Object.render render.js:839"
+    ],
+    [
+     131.1,
+     "ripple fsTri gl.js:396 < Object.ripples render.js:704"
+    ],
+    [
+     52.9,
+     "vol fsTri gl.js:396 < Object.render render.js:856"
+    ],
+    [
+     52.9,
+     "vblur fsTri gl.js:396 < Object.render render.js:859"
+    ],
+    [
+     52.9,
+     "down fsTri gl.js:396 < Object.render render.js:890"
+    ],
+    [
+     52.9,
+     "glow fsTri gl.js:396 < Object.render render.js:896"
+    ],
+    [
+     32.9,
+     "flow fsTri gl.js:396 < Object.flow spill.js:727"
+    ],
+    [
+     26.8,
+     "rclothA HeroCloth.draw anim.js:2436 < Object.drawCloths render.js:670"
+    ],
+    [
+     24.5,
+     "stamp Object.draw spill.js:572 < Object.stamp spill.js:612"
+    ],
+    [
+     4,
+     "keen Object.dry spill.js:977 < Object.flush spill.js:935"
+    ],
+    [
+     0.5,
+     "dplain Mesh.draw gl.js:757 <  at M.draw (eval at evaluate (:311:30), <anonymous>:211:59)"
+    ],
+    [
+     0.2,
+     "lying fsTri gl.js:396 < Object.look spill.js:1078"
+    ]
+   ],
+   "dom": [
+    [
+     1.1,
+     "foe gauge attributes style"
+    ],
+    [
+     0.3,
+     "B attributes style"
+    ],
+    [
+     0.3,
+     "I attributes style"
+    ],
+    [
+     0.2,
+     "due attributes style"
+    ],
+    [
+     0,
+     "#nc attributes class"
+    ],
+    [
+     0,
+     "low attributes style"
+    ],
+    [
+     0,
+     "#nc childList "
+    ],
+    [
+     0,
+     "foe gauge attributes class"
+    ],
+    [
+     0,
+     "#st attributes class"
+    ]
+   ],
+   "large": [
+    [
+     0,
+     "1.5 MB Object.send tissue.js:1125 < TisSheet.make tissue.js:1466"
+    ]
+   ],
+   "triangles": [
+    [
+     23267.9,
+     "ground, in squares"
+    ],
+    [
+     20989.4,
+     "Hide.draw wounds.js:892 < Object.drawScene render.js:649"
+    ],
+    [
+     16493.4,
+     "Object.run undergrowth.js:587 < Object.draw undergrowth.js:627"
+    ],
+    [
+     13500,
+     "hero"
+    ],
+    [
+     12795.2,
+     "Object.run undergrowth.js:587 < Object.draw undergrowth.js:625"
+    ],
+    [
+     12419.3,
+     "kel_trunk"
+    ],
+    [
+     11317,
+     "choir"
+    ],
+    [
+     10032.5,
+     "Object.own carve.js:363 < Object.draw carve.js:343"
+    ],
+    [
+     7840,
+     "kel_withy coarse"
+    ],
+    [
+     7300.7,
+     "kel_standb coarse"
+    ],
+    [
+     6633.5,
+     "kel_rootwall"
+    ],
+    [
+     6558.2,
+     "Object.draw tissue.js:3324 < Object.solid wounds.js:4014"
+    ],
+    [
+     6043.7,
+     "Mesh.part gl.js:794 < Object.draw skyline.js:112"
+    ],
+    [
+     5833,
+     "hearth"
+    ],
+    [
+     5666.1,
+     "other"
+    ],
+    [
+     5126,
+     "choirBass"
+    ],
+    [
+     4640,
+     "kel_fern coarse"
+    ],
+    [
+     4608.1,
+     "kel_stand coarse"
+    ],
+    [
+     4397.4,
+     "kel_boulder coarse"
+    ],
+    [
+     3711.8,
+     "kel_trunkb"
+    ],
+    [
+     3592,
+     "hol_lamp"
+    ],
+    [
+     3479.8,
+     "Swarm.run fish.js:780 < Swarm.draw fish.js:791"
+    ],
+    [
+     3401,
+     "kel_gate"
+    ],
+    [
+     3239,
+     "Object.own carve.js:363 < Object.draw carve.js:350"
+    ],
+    [
+     2959,
+     "kel_ladder coarse"
+    ],
+    [
+     2428,
+     "kel_trunkb coarse"
+    ],
+    [
+     2332.5,
+     "kel_stump coarse"
+    ],
+    [
+     2178.6,
+     "mourner"
+    ],
+    [
+     1952.9,
+     "kel_curtain coarse"
+    ],
+    [
+     1873.7,
+     "choirTenor"
+    ],
+    [
+     1862.1,
+     "kel_spire"
+    ],
+    [
+     1783.3,
+     "kel_trunk far"
+    ],
+    [
+     1680,
+     "kel_palm coarse"
+    ],
+    [
+     1623.6,
+     "hol_chain"
+    ],
+    [
+     1560,
+     "chain"
+    ],
+    [
+     1517.5,
+     "kel_rack coarse"
+    ],
+    [
+     1500,
+     "fluke"
+    ],
+    [
+     1477,
+     "kel_curtain"
+    ],
+    [
+     1469.2,
+     "hol_stub"
+    ],
+    [
+     1330,
+     "sty_line"
+    ]
+   ],
+   "triangles in the shadows": [
+    [
+     5096,
+     "choir far"
+    ],
+    [
+     3723.2,
+     "Hide.draw wounds.js:892 < Object.drawScene render.js:649"
+    ],
+    [
+     2998.5,
+     "Swarm.run fish.js:780 < Swarm.draw fish.js:787"
+    ],
+    [
+     2623,
+     "hearth coarse"
+    ],
+    [
+     2550,
+     "hero far"
+    ],
+    [
+     2275.8,
+     "Object.own carve.js:363 < Object.draw carve.js:343"
+    ],
+    [
+     1489,
+     "hol_core far"
+    ],
+    [
+     858.9,
+     "hol_chain far"
+    ],
+    [
+     824.1,
+     "other"
+    ],
+    [
+     761,
+     "choirBass far"
+    ],
+    [
+     758,
+     "hol_prow coarse"
+    ],
+    [
+     749,
+     "Object.own carve.js:359 < Object.draw carve.js:350"
+    ],
+    [
+     743,
+     "hol_bare far"
+    ],
+    [
+     696,
+     "chain far"
+    ],
+    [
+     544.9,
+     "mourner far"
+    ],
+    [
+     378,
+     "hol_lamp far"
+    ],
+    [
+     372,
+     "lantern far"
+    ],
+    [
+     322,
+     "Object.own carve.js:359 < Object.draw carve.js:343"
+    ],
+    [
+     268,
+     "fluke far"
+    ],
+    [
+     253,
+     "choirTenor far"
+    ],
+    [
+     160,
+     "hol_stub far"
+    ],
+    [
+     132,
+     "hol_maul far"
+    ]
+   ],
+   "triangles in the mirror": [
+    [
+     2315.8,
+     "Mesh.part gl.js:794 < Object.draw skyline.js:112"
+    ],
+    [
+     1790.2,
+     "Hide.draw wounds.js:892 < Object.drawScene render.js:649"
+    ],
+    [
+     1569,
+     "kel_trunk coarse"
+    ],
+    [
+     827.5,
+     "kel_standb farthest"
+    ],
+    [
+     819,
+     "kel_withy farthest"
+    ],
+    [
+     743.7,
+     "kel_fern farthest"
+    ],
+    [
+     595.8,
+     "kel_stand farthest"
+    ],
+    [
+     586.5,
+     "hero farthest"
+    ],
+    [
+     567,
+     "kel_shroud farthest"
+    ],
+    [
+     545.3,
+     "kel_trunkb farthest"
+    ],
+    [
+     497.8,
+     "choir farthest"
+    ],
+    [
+     489.9,
+     "kel_rootwall farthest"
+    ],
+    [
+     415.1,
+     "kel_bull farthest"
+    ],
+    [
+     415,
+     "kel_trunk far"
+    ],
+    [
+     410.6,
+     "other"
+    ],
+    [
+     370.1,
+     "kel_palm farthest"
+    ],
+    [
+     357.3,
+     "other coarse"
+    ],
+    [
+     353.5,
+     "kel_boulder farthest"
+    ],
+    [
+     338.3,
+     "kel_stump farthest"
+    ],
+    [
+     334.6,
+     "kel_ladder farthest"
+    ],
+    [
+     326.5,
+     "kel_gate far"
+    ],
+    [
+     319.6,
+     "kel_trunk farthest"
+    ]
+   ],
+   "how far the levels are drawn in (R.thrift; 100: not at all)": [
+    [
+     36,
+     "on average"
+    ]
+   ],
+   "calls, in the picture with the most of them (1566)": [
+    [
+     178,
+     "bindVertexArray Mesh.draw gl.js:753 <  at M.draw (eval at evaluate (:311:30), <anonymous>:211:59)"
+    ],
+    [
+     139,
+     "uniform4fv Program.flush gl.js:250 <  at gl.<computed> [as drawElements] (eval at evaluate (:311:30), <anonymous>:176:45)"
+    ],
+    [
+     106,
+     "uniform4fv Program.flush gl.js:250 <  at gl.<computed> [as drawElementsInstanced] (eval at evaluate (:311:30), <anonymous>:176:45)"
+    ],
+    [
+     106,
+     "drawElementsInstanced Mesh.draw gl.js:756 <  at M.draw (eval at evaluate (:311:30), <anonymous>:211:59)"
+    ],
+    [
+     72,
+     "drawElements Mesh.draw gl.js:757 <  at M.draw (eval at evaluate (:311:30), <anonymous>:211:59)"
+    ],
+    [
+     45,
+     "useProgram Program.use gl.js:175 < use render.js:587"
+    ],
+    [
+     24,
+     "bindVertexArray Object.own carve.js:354 < Object.draw carve.js:343"
+    ],
+    [
+     23,
+     "drawElements Object.own carve.js:367 < Object.draw carve.js:343"
+    ],
+    [
+     20,
+     "activeTexture Program.set gl.js:187 < Object.drawCloths render.js:665"
+    ],
+    [
+     20,
+     "bindTexture Program.set gl.js:188 < Object.drawCloths render.js:665"
+    ],
+    [
+     18,
+     "bindVertexArray Hide.draw wounds.js:891 < Object.drawScene render.js:649"
+    ],
+    [
+     18,
+     "drawElements Hide.draw wounds.js:893 < Object.drawScene render.js:649"
+    ]
+   ]
+  },
+  "late": []
+ },
+ {
+  "scene": "parish:fight",
+  "pace": 12.100002697942218,
+  "js": [
+   9.10000000000582,
+   25.70000000001164,
+   37.70000000001164
+  ],
+  "parts": [
+   5.600000000005821,
+   3.1000000000058208
+  ],
+  "made": 1366777.3525179855,
+  "main": [
+   174385.46333333335,
+   210818
+  ],
+  "mainD": [
+   58.70666666666666,
+   92
+  ],
+  "refl": [
+   12250.456666666667,
+   31792
+  ],
+  "reflD": [
+   27.086666666666666,
+   76
+  ],
+  "shadow": [
+   26358.873333333333,
+   27607
+  ],
+  "calls": [
+   1107.0833333333333,
+   1490
+  ],
+  "asks": [
+   0.1,
+   2
+  ],
+  "up": [
+   393104.25333333336,
+   636432
+  ],
+  "touched": [
+   894884.3733333333,
+   4727780
+  ],
+  "passes": [
+   16.173333333333332,
+   22
+  ],
+  "moved": [
+   49569131.46666667,
+   74705864
+  ],
+  "dom": [
+   2.683333333333333,
+   6
+  ],
+  "who": {
+   "calls": [
+    [
+     99.7,
+     "uniform4fv Program.flush gl.js:250 <  at gl.<computed> [as drawElements] (eval at evaluate (:311:30), <anonymous>:176:45)"
+    ],
+    [
+     96.1,
+     "bindVertexArray Mesh.draw gl.js:753 <  at M.draw (eval at evaluate (:311:30), <anonymous>:211:59)"
+    ],
+    [
+     57.8,
+     "drawElements Mesh.draw gl.js:757 <  at M.draw (eval at evaluate (:311:30), <anonymous>:211:59)"
+    ],
+    [
+     42,
+     "uniform4fv Program.flush gl.js:250 <  at gl.<computed> [as drawElementsInstanced] (eval at evaluate (:311:30), <anonymous>:176:45)"
+    ],
+    [
+     38.3,
+     "drawElementsInstanced Mesh.draw gl.js:756 <  at M.draw (eval at evaluate (:311:30), <anonymous>:211:59)"
+    ],
+    [
+     35,
+     "useProgram Program.use gl.js:175 < use render.js:587"
+    ],
+    [
+     25.5,
+     "bindVertexArray Object.own carve.js:354 < Object.draw carve.js:343"
+    ],
+    [
+     20.5,
+     "drawElements Object.own carve.js:367 < Object.draw carve.js:343"
+    ],
+    [
+     15.1,
+     "uniform4fv Program.flush gl.js:250 <  at gl.<computed> [as drawArrays] (eval at evaluate (:311:30), <anonymous>:176:45)"
+    ],
+    [
+     13.4,
+     "activeTexture Program.set gl.js:187 < Object.drawScene render.js:642"
+    ],
+    [
+     13.4,
+     "bindTexture Program.set gl.js:188 < Object.drawScene render.js:642"
+    ],
+    [
+     11.9,
+     "activeTexture Program.set gl.js:187 < Object.drawCloths render.js:665"
+    ],
+    [
+     11.9,
+     "bindTexture Program.set gl.js:188 < Object.drawCloths render.js:665"
+    ],
+    [
+     11.7,
+     "uniform4fv Program.flush gl.js:250 <  at gl.<computed> [as drawArraysInstanced] (eval at evaluate (:311:30), <anonymous>:176:45)"
+    ],
+    [
+     11.5,
+     "activeTexture Program.set gl.js:187 < use render.js:598"
+    ],
+    [
+     11.5,
+     "bindTexture Program.set gl.js:188 < use render.js:598"
+    ],
+    [
+     10,
+     "bindVertexArray HeroCloth.draw anim.js:2435 < Object.drawCloths render.js:670"
+    ],
+    [
+     10,
+     "drawElements HeroCloth.draw anim.js:2436 < Object.drawCloths render.js:670"
+    ],
+    [
+     5.9,
+     "vertexAttribPointer Object.from fx.js:219 < Object.drawFlecks fx.js:211"
+    ],
+    [
+     5.3,
+     "useProgram Program.use gl.js:175 < com fx.js:314"
+    ],
+    [
+     5,
+     "uniform4fv Program.set gl.js:223 < Object.draw tissue.js:3309"
+    ],
+    [
+     5,
+     "drawElements Object.draw tissue.js:3325 < Object.solid wounds.js:4014"
+    ],
+    [
+     5,
+     "bindVertexArray Hide.draw wounds.js:891 < Object.drawScene render.js:649"
+    ],
+    [
+     5,
+     "drawElements Hide.draw wounds.js:893 < Object.drawScene render.js:649"
+    ],
+    [
+     4.8,
+     "bindVertexArray Mesh.squares gl.js:784 <  at M.squares (eval at evaluate (:311:30), <anonymous>:212:59)"
+    ],
+    [
+     4.8,
+     "uniform4fv Program.flush gl.js:250 < Mesh.squares gl.js:787"
+    ],
+    [
+     4.8,
+     "multiDraw Mesh.squares gl.js:788 <  at M.squares (eval at evaluate (:311:30), <anonymous>:212:59)"
+    ],
+    [
+     4.7,
+     "bindVertexArray Object.drawGrains ground.js:850 < Object.drawLoose ground.js:828"
+    ],
+    [
+     4.3,
+     "drawArrays Object.drawGrains ground.js:853 < Object.drawLoose ground.js:828"
+    ],
+    [
+     4,
+     "activeTexture Program.set gl.js:187 < Object.draw tissue.js:3322"
+    ],
+    [
+     4,
+     "bindTexture Program.set gl.js:188 < Object.draw tissue.js:3322"
+    ],
+    [
+     4,
+     "drawElements Object.own carve.js:360 < Object.draw carve.js:343"
+    ],
+    [
+     4,
+     "vertexAttribPointer Swarm.run fish.js:777 < Swarm.draw fish.js:787"
+    ],
+    [
+     4,
+     "activeTexture Program.set gl.js:187 < Object.wear section.js:1412"
+    ],
+    [
+     4,
+     "bindTexture Program.set gl.js:188 < Object.wear section.js:1412"
+    ],
+    [
+     4,
+     "vertexAttribPointer Swarm.run fish.js:777 < Swarm.draw fish.js:791"
+    ],
+    [
+     3.6,
+     "texSubImage2D Object.uploadBones render.js:1174 < Object.render render.js:774"
+    ],
+    [
+     3.1,
+     "disable Object.drawScene render.js:643 <  127.0.0.1:45907"
+    ],
+    [
+     3.1,
+     "uniform3fv Program.set gl.js:220 < use render.js:597"
+    ],
+    [
+     3,
+     "bindBuffer HeroCloth.upload anim.js:2396 < HeroBody.finish herobody.js:674"
+    ]
+   ],
+   "asks": [
+    [
+     0.1,
+     "clientWaitSync Object.look spill.js:1053 < Object.flush spill.js:829"
+    ],
+    [
+     0,
+     "fenceSync Object.look spill.js:1082 < Object.flush spill.js:829"
+    ],
+    [
+     0,
+     "getBufferSubData Object.look spill.js:1058 < Object.flush spill.js:829"
+    ]
+   ],
+   "touched": [
+    [
+     288000,
+     "Object.gather spill.js:2653 < Object.all spill.js:2749"
+    ],
+    [
+     96000,
+     "Object.draw fx.js:345 < FX.draw wounds.js:4041"
+    ],
+    [
+     89129,
+     "Object.drawFlecks fx.js:200 < Object.draw fx.js:350"
+    ],
+    [
+     76800,
+     "Object.track render.js:1074 < Object.render render.js:799"
+    ],
+    [
+     59849.4,
+     "Object.upload wounds.js:153 < Object.send wounds.js:4007"
+    ],
+    [
+     54516,
+     "HeroCloth.upload anim.js:2397 < HeroBody.finish herobody.js:674"
+    ],
+    [
+     54272,
+     "Object.lay tissue.js:3279 < Object.send wounds.js:4009"
+    ],
+    [
+     43200,
+     "Object.gather spill.js:2598 < Object.all spill.js:2749"
+    ],
+    [
+     36200.6,
+     "Object.uploadBones render.js:1174 < Object.render render.js:774"
+    ],
+    [
+     35840,
+     "Object.send tissue.js:1125 < TisBit.make tissue.js:2576"
+    ],
+    [
+     15360,
+     "Object.draw debris.js:345 < Object.solid wounds.js:4013"
+    ],
+    [
+     11796.5,
+     "Object.drawFlecks fx.js:200 < Object.draw fx.js:341"
+    ],
+    [
+     10752,
+     "Object.draw spill.js:3176 < FX.draw wounds.js:4042"
+    ],
+    [
+     5256.5,
+     "Object.draw spill.js:569 < Object.stamp spill.js:612"
+    ],
+    [
+     3728.9,
+     "Hide.flush wounds.js:870 < Object.send wounds.js:4008"
+    ],
+    [
+     3328,
+     "Trail.draw fx.js:618 < Object.draw fx.js:342"
+    ],
+    [
+     3129.9,
+     "Object.send shared.js:103 < Object.share render.js:392"
+    ],
+    [
+     1474.6,
+     "Object.draw spill.js:1579 < Object.hang spill.js:2787"
+    ],
+    [
+     873.8,
+     "Object.windowTexture ground.js:302 < Object.setGround ground.js:362"
+    ],
+    [
+     0,
+     "HeroCloth.upload anim.js:2397 < Hollow.extras hollow.js:1369"
+    ],
+    [
+     0,
+     "Swarm.fill fish.js:750 < Swarm.step fish.js:660"
+    ],
+    [
+     0,
+     "Swarm.fill fish.js:751 < Swarm.step fish.js:660"
+    ]
+   ],
+   "passes": [
+    [
+     2,
+     "ripple fsTri gl.js:396 < Object.ripples render.js:704"
+    ],
+    [
+     1,
+     "dcloth HeroCloth.draw anim.js:2436 < Object.drawCloths render.js:670"
+    ],
+    [
+     1,
+     "clothA HeroCloth.draw anim.js:2436 < Object.drawCloths render.js:670"
+    ],
+    [
+     1,
+     "contact Object.drawContact ground.js:692 < Object.render render.js:839"
+    ],
+    [
+     1,
+     "vol fsTri gl.js:396 < Object.render render.js:856"
+    ],
+    [
+     1,
+     "vblur fsTri gl.js:396 < Object.render render.js:859"
+    ],
+    [
+     1,
+     "bead Object.gather spill.js:2656 < Object.all spill.js:2749"
+    ],
+    [
+     1,
+     "comp fsTri gl.js:396 < Object.render render.js:875"
+    ],
+    [
+     1,
+     "tsr fsTri gl.js:396 < Object.addUp render.js:1100"
+    ],
+    [
+     1,
+     "down fsTri gl.js:396 < Object.render render.js:890"
+    ],
+    [
+     1,
+     "glow fsTri gl.js:396 < Object.render render.js:896"
+    ],
+    [
+     1,
+     "grade fsTri gl.js:396 < Object.render render.js:932"
+    ],
+    [
+     1,
+     "keen fsTri gl.js:396 < Object.render render.js:938"
+    ],
+    [
+     0.7,
+     "flow fsTri gl.js:396 < Object.flow spill.js:727"
+    ],
+    [
+     0.5,
+     "rclothA HeroCloth.draw anim.js:2436 < Object.drawCloths render.js:670"
+    ],
+    [
+     0.3,
+     "laid fsTri gl.js:396 < Object.laid spill.js:801"
+    ],
+    [
+     0.2,
+     "dry fsTri gl.js:396 < Object.dry spill.js:981"
+    ],
+    [
+     0.2,
+     "keen Object.dry spill.js:977 < Object.flush spill.js:935"
+    ],
+    [
+     0.2,
+     "pour fsTri gl.js:396 <  127.0.0.1:45907"
+    ],
+    [
+     0.1,
+     "stamp Object.draw spill.js:572 < Object.stamp spill.js:612"
+    ],
+    [
+     0,
+     "dplain Mesh.draw gl.js:757 <  at M.draw (eval at evaluate (:311:30), <anonymous>:211:59)"
+    ],
+    [
+     0,
+     "lying fsTri gl.js:396 < Object.look spill.js:1078"
+    ]
+   ],
+   "MB moved": [
+    [
+     13.6,
+     "tsr fsTri gl.js:396 < Object.addUp render.js:1100"
+    ],
+    [
+     6.3,
+     "clothA HeroCloth.draw anim.js:2436 < Object.drawCloths render.js:670"
+    ],
+    [
+     4.2,
+     "comp fsTri gl.js:396 < Object.render render.js:875"
+    ],
+    [
+     4.2,
+     "laid fsTri gl.js:396 < Object.laid spill.js:801"
+    ],
+    [
+     3.4,
+     "grade fsTri gl.js:396 < Object.render render.js:932"
+    ],
+    [
+     3.4,
+     "keen fsTri gl.js:396 < Object.render render.js:938"
+    ],
+    [
+     3.2,
+     "bead Object.gather spill.js:2656 < Object.all spill.js:2749"
+    ],
+    [
+     2.9,
+     "pour fsTri gl.js:396 <  127.0.0.1:45907"
+    ],
+    [
+     2.1,
+     "dcloth HeroCloth.draw anim.js:2436 < Object.drawCloths render.js:670"
+    ],
+    [
+     2.1,
+     "dry fsTri gl.js:396 < Object.dry spill.js:981"
+    ],
+    [
+     1.4,
+     "stamp Object.draw spill.js:572 < Object.stamp spill.js:612"
+    ],
+    [
+     0.6,
+     "vol fsTri gl.js:396 < Object.render render.js:856"
+    ],
+    [
+     0.5,
+     "ripple fsTri gl.js:396 < Object.ripples render.js:704"
+    ],
+    [
+     0.4,
+     "vblur fsTri gl.js:396 < Object.render render.js:859"
+    ],
+    [
+     0.4,
+     "flow fsTri gl.js:396 < Object.flow spill.js:727"
+    ],
+    [
+     0.2,
+     "down fsTri gl.js:396 < Object.render render.js:890"
+    ],
+    [
+     0.2,
+     "glow fsTri gl.js:396 < Object.render render.js:896"
+    ],
+    [
+     0.2,
+     "rclothA HeroCloth.draw anim.js:2436 < Object.drawCloths render.js:670"
+    ],
+    [
+     0.1,
+     "contact Object.drawContact ground.js:692 < Object.render render.js:839"
+    ],
+    [
+     0.1,
+     "dplain Mesh.draw gl.js:757 <  at M.draw (eval at evaluate (:311:30), <anonymous>:211:59)"
+    ],
+    [
+     0,
+     "keen Object.dry spill.js:977 < Object.flush spill.js:935"
+    ],
+    [
+     0,
+     "lying fsTri gl.js:396 < Object.look spill.js:1078"
+    ]
+   ],
+   "thousand pixels": [
+    [
+     1048.6,
+     "dcloth HeroCloth.draw anim.js:2436 < Object.drawCloths render.js:670"
+    ],
+    [
+     849.5,
+     "tsr fsTri gl.js:396 < Object.addUp render.js:1100"
+    ],
+    [
+     849.5,
+     "grade fsTri gl.js:396 < Object.render render.js:932"
+    ],
+    [
+     849.5,
+     "keen fsTri gl.js:396 < Object.render render.js:938"
+    ],
+    [
+     527,
+     "clothA HeroCloth.draw anim.js:2436 < Object.drawCloths render.js:670"
+    ],
+    [
+     527,
+     "comp fsTri gl.js:396 < Object.render render.js:875"
+    ],
+    [
+     262.1,
+     "laid fsTri gl.js:396 < Object.laid spill.js:801"
+    ],
+    [
+     258.6,
+     "dry fsTri gl.js:396 < Object.dry spill.js:981"
+    ],
+    [
+     200.1,
+     "bead Object.gather spill.js:2656 < Object.all spill.js:2749"
+    ],
+    [
+     178.3,
+     "pour fsTri gl.js:396 <  127.0.0.1:45907"
+    ],
+    [
+     131.4,
+     "contact Object.drawContact ground.js:692 < Object.render render.js:839"
+    ],
+    [
+     128,
+     "ripple fsTri gl.js:396 < Object.ripples render.js:704"
+    ],
+    [
+     87.4,
+     "stamp Object.draw spill.js:572 < Object.stamp spill.js:612"
+    ],
+    [
+     52.9,
+     "vol fsTri gl.js:396 < Object.render render.js:856"
+    ],
+    [
+     52.9,
+     "vblur fsTri gl.js:396 < Object.render render.js:859"
+    ],
+    [
+     52.9,
+     "down fsTri gl.js:396 < Object.render render.js:890"
+    ],
+    [
+     52.9,
+     "glow fsTri gl.js:396 < Object.render render.js:896"
+    ],
+    [
+     28.7,
+     "dplain Mesh.draw gl.js:757 <  at M.draw (eval at evaluate (:311:30), <anonymous>:211:59)"
+    ],
+    [
+     26.3,
+     "rclothA HeroCloth.draw anim.js:2436 < Object.drawCloths render.js:670"
+    ],
+    [
+     25.1,
+     "flow fsTri gl.js:396 < Object.flow spill.js:727"
+    ],
+    [
+     3.9,
+     "keen Object.dry spill.js:977 < Object.flush spill.js:935"
+    ],
+    [
+     0.3,
+     "lying fsTri gl.js:396 < Object.look spill.js:1078"
+    ]
+   ],
+   "dom": [
+    [
+     2,
+     "foe gauge attributes style"
+    ],
+    [
+     0.4,
+     "due attributes style"
+    ],
+    [
+     0.1,
+     "low attributes style"
+    ],
+    [
+     0,
+     "B attributes style"
+    ],
+    [
+     0,
+     "I attributes style"
+    ],
+    [
+     0,
+     "#hint attributes class"
+    ],
+    [
+     0,
+     "#go childList "
+    ],
+    [
+     0,
+     "#kept attributes class"
+    ],
+    [
+     0,
+     "#st attributes class"
+    ],
+    [
+     0,
+     "#say attributes class"
+    ],
+    [
+     0,
+     "foe gauge attributes class"
+    ],
+    [
+     0,
+     "#hint childList "
+    ],
+    [
+     0,
+     "#on childList "
+    ],
+    [
+     0,
+     "#kept childList "
+    ],
+    [
+     0,
+     "#nc childList "
+    ],
+    [
+     0,
+     "#nc attributes class"
+    ],
+    [
+     0,
+     "#notes attributes hidden"
+    ],
+    [
+     0,
+     "sub radio childList "
+    ]
+   ],
+   "large": [
+    [
+     0,
+     "1.5 MB Object.send tissue.js:1125 < TisBit.make tissue.js:2576"
+    ]
+   ],
+   "triangles": [
+    [
+     20744,
+     "Object.run undergrowth.js:587 < Object.draw undergrowth.js:627"
+    ],
+    [
+     15336,
+     "Hide.draw wounds.js:892 < Object.drawScene render.js:649"
+    ],
+    [
+     13500,
+     "hero"
+    ],
+    [
+     10330.2,
+     "ground, in squares"
+    ],
+    [
+     9918,
+     "par_bow"
+    ],
+    [
+     9355.8,
+     "Object.run undergrowth.js:587 < Object.draw undergrowth.js:625"
+    ],
+    [
+     8866.7,
+     "Object.own carve.js:363 < Object.draw carve.js:343"
+    ],
+    [
+     6696.9,
+     "Object.draw tissue.js:3324 < Object.solid wounds.js:4014"
+    ],
+    [
+     6665.5,
+     "choir"
+    ],
+    [
+     5833,
+     "hearth"
+    ],
+    [
+     5630.4,
+     "mourner"
+    ],
+    [
+     5001.9,
+     "Mesh.part gl.js:794 < Object.draw skyline.js:112"
+    ],
+    [
+     4767.2,
+     "choirBass"
+    ],
+    [
+     3524.3,
+     "other"
+    ],
+    [
+     3476.7,
+     "Swarm.run fish.js:780 < Swarm.draw fish.js:791"
+    ],
+    [
+     3373.2,
+     "hol_core"
+    ],
+    [
+     3006,
+     "choirTenor"
+    ],
+    [
+     2709.7,
+     "hol_bare"
+    ],
+    [
+     2638.8,
+     "hol_prow"
+    ],
+    [
+     2168,
+     "par_lamp coarse"
+    ],
+    [
+     2115.6,
+     "par_mast coarse"
+    ],
+    [
+     1705.7,
+     "par_tether coarse"
+    ],
+    [
+     1557.4,
+     "chain"
+    ],
+    [
+     1500,
+     "fluke"
+    ],
+    [
+     1460.7,
+     "hol_lamp"
+    ],
+    [
+     1410.9,
+     "hol_stub"
+    ],
+    [
+     1356.1,
+     "par_aloft coarse"
+    ],
+    [
+     1330,
+     "sty_line"
+    ],
+    [
+     1185.6,
+     "par_ogives coarse"
+    ],
+    [
+     1142.6,
+     "par_arch coarse"
+    ],
+    [
+     1086.8,
+     "par_lamp far"
+    ],
+    [
+     998,
+     "lantern"
+    ],
+    [
+     976.5,
+     "hol_maw"
+    ],
+    [
+     951.3,
+     "choir far"
+    ],
+    [
+     863,
+     "other coarse"
+    ],
+    [
+     818.2,
+     "par_garland coarse"
+    ],
+    [
+     797.8,
+     "hol_chain"
+    ],
+    [
+     788.6,
+     "par_figurehead far"
+    ],
+    [
+     666.9,
+     "par_stern coarse"
+    ],
+    [
+     622.4,
+     "par_cask"
+    ]
+   ],
+   "triangles in the shadows": [
+    [
+     4493,
+     "Hide.draw wounds.js:892 < Object.drawScene render.js:649"
+    ],
+    [
+     3374.5,
+     "Swarm.run fish.js:780 < Swarm.draw fish.js:787"
+    ],
+    [
+     2623,
+     "hearth coarse"
+    ],
+    [
+     2550,
+     "hero far"
+    ],
+    [
+     2548,
+     "choir far"
+    ],
+    [
+     2123,
+     "mourner far"
+    ],
+    [
+     1489,
+     "hol_core far"
+    ],
+    [
+     1384,
+     "Object.own carve.js:363 < Object.draw carve.js:343"
+    ],
+    [
+     840,
+     "caulkerPot coarse"
+    ],
+    [
+     761,
+     "choirBass far"
+    ],
+    [
+     758,
+     "hol_prow coarse"
+    ],
+    [
+     743,
+     "hol_bare far"
+    ],
+    [
+     694.8,
+     "chain far"
+    ],
+    [
+     376.6,
+     "hol_chain far"
+    ],
+    [
+     372,
+     "lantern far"
+    ],
+    [
+     268,
+     "fluke far"
+    ],
+    [
+     253,
+     "choirTenor far"
+    ],
+    [
+     216,
+     "Object.own carve.js:359 < Object.draw carve.js:343"
+    ],
+    [
+     189,
+     "hol_lamp far"
+    ],
+    [
+     160,
+     "hol_stub far"
+    ],
+    [
+     97,
+     "hol_maw far"
+    ],
+    [
+     46,
+     "sty_line far"
+    ]
+   ],
+   "triangles in the mirror": [
+    [
+     2248.1,
+     "Mesh.part gl.js:794 < Object.draw skyline.js:112"
+    ],
+    [
+     2201.6,
+     "Hide.draw wounds.js:892 < Object.drawScene render.js:649"
+    ],
+    [
+     1435.7,
+     "Object.own carve.js:363 < Object.draw carve.js:343"
+    ],
+    [
+     574.8,
+     "hero farthest"
+    ],
+    [
+     565.8,
+     "par_lamp farthest"
+    ],
+    [
+     515.8,
+     "par_aloft farthest"
+    ],
+    [
+     507.6,
+     "par_tether farthest"
+    ],
+    [
+     500.1,
+     "other coarse"
+    ],
+    [
+     413,
+     "par_mast farthest"
+    ],
+    [
+     375.4,
+     "choir farthest"
+    ],
+    [
+     310.9,
+     "caulker farthest"
+    ],
+    [
+     235.9,
+     "mourner farthest"
+    ],
+    [
+     184.2,
+     "par_bow farthest"
+    ],
+    [
+     170,
+     "par_figurehead farthest"
+    ],
+    [
+     162.8,
+     "par_ogives farthest"
+    ],
+    [
+     156.3,
+     "chain farthest"
+    ],
+    [
+     150.9,
+     "par_arch farthest"
+    ],
+    [
+     133.8,
+     "choirBass farthest"
+    ],
+    [
+     132.4,
+     "par_stern farthest"
+    ],
+    [
+     107.5,
+     "par_garland farthest"
+    ],
+    [
+     99,
+     "par_creels farthest"
+    ],
+    [
+     92.6,
+     "hol_lamp far"
+    ]
+   ],
+   "how far the levels are drawn in (R.thrift; 100: not at all)": [
+    [
+     36.5,
+     "on average"
+    ]
+   ],
+   "calls, in the picture with the most of them (1490)": [
+    [
+     175,
+     "bindVertexArray Mesh.draw gl.js:753 <  at M.draw (eval at evaluate (:311:30), <anonymous>:211:59)"
+    ],
+    [
+     137,
+     "uniform4fv Program.flush gl.js:250 <  at gl.<computed> [as drawElements] (eval at evaluate (:311:30), <anonymous>:176:45)"
+    ],
+    [
+     92,
+     "drawElements Mesh.draw gl.js:757 <  at M.draw (eval at evaluate (:311:30), <anonymous>:211:59)"
+    ],
+    [
+     86,
+     "uniform4fv Program.flush gl.js:250 <  at gl.<computed> [as drawElementsInstanced] (eval at evaluate (:311:30), <anonymous>:176:45)"
+    ],
+    [
+     83,
+     "drawElementsInstanced Mesh.draw gl.js:756 <  at M.draw (eval at evaluate (:311:30), <anonymous>:211:59)"
+    ],
+    [
+     40,
+     "useProgram Program.use gl.js:175 < use render.js:587"
+    ],
+    [
+     27,
+     "bindVertexArray Object.own carve.js:354 < Object.draw carve.js:343"
+    ],
+    [
+     22,
+     "drawElements Object.own carve.js:367 < Object.draw carve.js:343"
+    ],
+    [
+     18,
+     "uniform4fv Program.flush gl.js:250 <  at gl.<computed> [as drawArrays] (eval at evaluate (:311:30), <anonymous>:176:45)"
+    ],
+    [
+     16,
+     "activeTexture Program.set gl.js:187 < Object.drawCloths render.js:665"
+    ],
+    [
+     16,
+     "bindTexture Program.set gl.js:188 < Object.drawCloths render.js:665"
+    ],
+    [
+     15,
+     "uniform4fv Program.flush gl.js:250 <  at gl.<computed> [as drawArraysInstanced] (eval at evaluate (:311:30), <anonymous>:176:45)"
+    ]
+   ]
+  },
+  "late": []
+ },
+ {
+  "scene": "vents:fight",
+  "pace": 15.200002697977142,
+  "js": [
+   9.89999999999418,
+   33.5,
+   57
+  ],
+  "parts": [
+   6.199999999982538,
+   3.2000000000116415
+  ],
+  "made": 1144519.4171779142,
+  "main": [
+   146716.54666666666,
+   164855
+  ],
+  "mainD": [
+   49.95666666666666,
+   59
+  ],
+  "refl": [
+   8416.706666666667,
+   19719
+  ],
+  "reflD": [
+   23.016666666666666,
+   53
+  ],
+  "shadow": [
+   27203.8,
+   29397
+  ],
+  "calls": [
+   951.57,
+   1227
+  ],
+  "asks": [
+   0.14333333333333334,
+   3
+  ],
+  "up": [
+   435441.1533333333,
+   866046
+  ],
+  "touched": [
+   772881.08,
+   3406108
+  ],
+  "passes": [
+   15.97,
+   20
+  ],
+  "moved": [
+   48503809.6,
+   72346568
+  ],
+  "dom": [
+   1.9766666666666666,
+   4
+  ],
+  "who": {
+   "calls": [
+    [
+     97.9,
+     "uniform4fv Program.flush gl.js:250 <  at gl.<computed> [as drawElements] (eval at evaluate (:311:30), <anonymous>:176:45)"
+    ],
+    [
+     89,
+     "bindVertexArray Mesh.draw gl.js:753 <  at M.draw (eval at evaluate (:311:30), <anonymous>:211:59)"
+    ],
+    [
+     67.5,
+     "drawElements Mesh.draw gl.js:757 <  at M.draw (eval at evaluate (:311:30), <anonymous>:211:59)"
+    ],
+    [
+     40.4,
+     "useProgram Program.use gl.js:175 < use render.js:587"
+    ],
+    [
+     25.3,
+     "uniform4fv Program.flush gl.js:250 <  at gl.<computed> [as drawElementsInstanced] (eval at evaluate (:311:30), <anonymous>:176:45)"
+    ],
+    [
+     21.5,
+     "drawElementsInstanced Mesh.draw gl.js:756 <  at M.draw (eval at evaluate (:311:30), <anonymous>:211:59)"
+    ],
+    [
+     14.9,
+     "activeTexture Program.set gl.js:187 < Object.drawCloths render.js:665"
+    ],
+    [
+     14.9,
+     "bindTexture Program.set gl.js:188 < Object.drawCloths render.js:665"
+    ],
+    [
+     12.4,
+     "bindVertexArray HeroCloth.draw anim.js:2435 < Object.drawCloths render.js:670"
+    ],
+    [
+     12.4,
+     "drawElements HeroCloth.draw anim.js:2436 < Object.drawCloths render.js:670"
+    ],
+    [
+     12.1,
+     "activeTexture Program.set gl.js:187 < use render.js:598"
+    ],
+    [
+     12.1,
+     "bindTexture Program.set gl.js:188 < use render.js:598"
+    ],
+    [
+     11.6,
+     "uniform4fv Program.flush gl.js:250 <  at gl.<computed> [as drawArrays] (eval at evaluate (:311:30), <anonymous>:176:45)"
+    ],
+    [
+     11.3,
+     "uniform4fv Program.flush gl.js:250 <  at gl.<computed> [as drawArraysInstanced] (eval at evaluate (:311:30), <anonymous>:176:45)"
+    ],
+    [
+     9.8,
+     "activeTexture Program.set gl.js:187 < Object.drawScene render.js:642"
+    ],
+    [
+     9.8,
+     "bindTexture Program.set gl.js:188 < Object.drawScene render.js:642"
+    ],
+    [
+     9.5,
+     "bindVertexArray Object.own carve.js:354 < Object.draw carve.js:343"
+    ],
+    [
+     9.4,
+     "drawElements Object.own carve.js:367 < Object.draw carve.js:343"
+    ],
+    [
+     5.1,
+     "vertexAttribPointer Object.from fx.js:219 < Object.drawFlecks fx.js:211"
+    ],
+    [
+     5,
+     "bindVertexArray Hide.draw wounds.js:891 < Object.drawScene render.js:649"
+    ],
+    [
+     5,
+     "drawElements Hide.draw wounds.js:893 < Object.drawScene render.js:649"
+    ],
+    [
+     5,
+     "drawArraysInstanced Object.drawAir air.js:119 < Object.draw fx.js:340"
+    ],
+    [
+     4.6,
+     "useProgram Program.use gl.js:175 < com fx.js:314"
+    ],
+    [
+     4,
+     "vertexAttribPointer Swarm.run fish.js:777 < Swarm.draw fish.js:787"
+    ],
+    [
+     4,
+     "vertexAttribPointer Swarm.run fish.js:777 < Swarm.draw fish.js:791"
+    ],
+    [
+     3.7,
+     "bindVertexArray Mesh.squares gl.js:784 <  at M.squares (eval at evaluate (:311:30), <anonymous>:212:59)"
+    ],
+    [
+     3.7,
+     "uniform4fv Program.flush gl.js:250 < Mesh.squares gl.js:787"
+    ],
+    [
+     3.7,
+     "multiDraw Mesh.squares gl.js:788 <  at M.squares (eval at evaluate (:311:30), <anonymous>:212:59)"
+    ],
+    [
+     3.6,
+     "uniform3fv Program.set gl.js:220 < use render.js:597"
+    ],
+    [
+     3.5,
+     "uniform4fv Program.set gl.js:223 < Object.draw tissue.js:3309"
+    ],
+    [
+     3.5,
+     "drawElements Object.draw tissue.js:3325 < Object.solid wounds.js:4014"
+    ],
+    [
+     3.2,
+     "texSubImage2D Object.uploadBones render.js:1174 < Object.render render.js:774"
+    ],
+    [
+     3.1,
+     "activeTexture Program.set gl.js:187 < Hide.bind wounds.js:877"
+    ],
+    [
+     3.1,
+     "bindTexture Program.set gl.js:188 < Hide.bind wounds.js:877"
+    ],
+    [
+     3,
+     "bindBuffer HeroCloth.upload anim.js:2396 < HeroBody.finish herobody.js:674"
+    ],
+    [
+     3,
+     "bufferSubData HeroCloth.upload anim.js:2397 < HeroBody.finish herobody.js:674"
+    ],
+    [
+     2.5,
+     "disable Object.drawCloths render.js:660 < Object.drawScene render.js:615"
+    ],
+    [
+     2.5,
+     "enable Object.drawScene render.js:617 <  127.0.0.1:45907"
+    ],
+    [
+     2.5,
+     "cullFace Object.drawScene render.js:618 <  127.0.0.1:45907"
+    ],
+    [
+     2.5,
+     "disable Object.drawScene render.js:643 <  127.0.0.1:45907"
+    ]
+   ],
+   "asks": [
+    [
+     0.1,
+     "isEnabled  127.0.0.1:45907 <  at Array.filter (<anonymous>)"
+    ],
+    [
+     0.1,
+     "clientWaitSync Object.look spill.js:1053 < Object.flush spill.js:829"
+    ],
+    [
+     0,
+     "fenceSync Object.look spill.js:1082 < Object.flush spill.js:829"
+    ],
+    [
+     0,
+     "getBufferSubData Object.look spill.js:1058 < Object.flush spill.js:829"
+    ]
+   ],
+   "touched": [
+    [
+     108359.7,
+     "Object.upload wounds.js:153 < Object.send wounds.js:4007"
+    ],
+    [
+     104857.6,
+     "Object.drawFlecks fx.js:200 < Object.draw fx.js:350"
+    ],
+    [
+     103040,
+     "Object.gather spill.js:2653 < Object.all spill.js:2749"
+    ],
+    [
+     96000,
+     "Object.draw fx.js:345 < FX.draw wounds.js:4041"
+    ],
+    [
+     76800,
+     "Object.track render.js:1074 < Object.render render.js:799"
+    ],
+    [
+     59328,
+     "Object.gather spill.js:2598 < Object.all spill.js:2749"
+    ],
+    [
+     54516,
+     "HeroCloth.upload anim.js:2397 < HeroBody.finish herobody.js:674"
+    ],
+    [
+     50222.9,
+     "Object.lay tissue.js:3279 < Object.send wounds.js:4009"
+    ],
+    [
+     34747.2,
+     "Object.uploadBones render.js:1174 < Object.render render.js:774"
+    ],
+    [
+     15360,
+     "Object.draw debris.js:345 < Object.solid wounds.js:4013"
+    ],
+    [
+     15360,
+     "Object.send tissue.js:1125 < TisChain.make tissue.js:2173"
+    ],
+    [
+     10752,
+     "Object.draw spill.js:3176 < FX.draw wounds.js:4042"
+    ],
+    [
+     10240,
+     "Object.send tissue.js:1125 < TisBit.make tissue.js:2576"
+    ],
+    [
+     5898.2,
+     "Object.drawFlecks fx.js:200 < Object.draw fx.js:341"
+    ],
+    [
+     5120,
+     "Trail.draw fx.js:618 < Object.draw fx.js:342"
+    ],
+    [
+     5120,
+     "Object.send tissue.js:1125 < TisSheet.make tissue.js:1466"
+    ],
+    [
+     3262.7,
+     "Hide.flush wounds.js:870 < Object.send wounds.js:4008"
+    ],
+    [
+     3135,
+     "Object.send shared.js:103 < Object.share render.js:392"
+    ],
+    [
+     3003.7,
+     "Object.draw spill.js:569 < Object.stamp spill.js:612"
+    ],
+    [
+     573.4,
+     "Object.paint section.js:1377 < Object.close section.js:218"
+    ],
+    [
+     366.8,
+     "Object.trim carve.js:885 < B.fit carve.js:599"
+    ],
+    [
+     366.8,
+     "Object.trim carve.js:890 < B.fit carve.js:599"
+    ]
+   ],
+   "passes": [
+    [
+     2,
+     "ripple fsTri gl.js:396 < Object.ripples render.js:704"
+    ],
+    [
+     1,
+     "dcloth HeroCloth.draw anim.js:2436 < Object.drawCloths render.js:670"
+    ],
+    [
+     1,
+     "clothA HeroCloth.draw anim.js:2436 < Object.drawCloths render.js:670"
+    ],
+    [
+     1,
+     "contact Object.drawContact ground.js:692 < Object.render render.js:839"
+    ],
+    [
+     1,
+     "vol fsTri gl.js:396 < Object.render render.js:856"
+    ],
+    [
+     1,
+     "vblur fsTri gl.js:396 < Object.render render.js:859"
+    ],
+    [
+     1,
+     "comp fsTri gl.js:396 < Object.render render.js:875"
+    ],
+    [
+     1,
+     "tsr fsTri gl.js:396 < Object.addUp render.js:1100"
+    ],
+    [
+     1,
+     "down fsTri gl.js:396 < Object.render render.js:890"
+    ],
+    [
+     1,
+     "glow fsTri gl.js:396 < Object.render render.js:896"
+    ],
+    [
+     1,
+     "grade fsTri gl.js:396 < Object.render render.js:932"
+    ],
+    [
+     1,
+     "keen fsTri gl.js:396 < Object.render render.js:938"
+    ],
+    [
+     0.8,
+     "bead Object.gather spill.js:2656 < Object.all spill.js:2749"
+    ],
+    [
+     0.7,
+     "flow fsTri gl.js:396 < Object.flow spill.js:727"
+    ],
+    [
+     0.5,
+     "rclothA HeroCloth.draw anim.js:2436 < Object.drawCloths render.js:670"
+    ],
+    [
+     0.3,
+     "keen Object.dry spill.js:977 < Object.flush spill.js:935"
+    ],
+    [
+     0.3,
+     "dry fsTri gl.js:396 < Object.dry spill.js:981"
+    ],
+    [
+     0.3,
+     "laid fsTri gl.js:396 < Object.laid spill.js:801"
+    ],
+    [
+     0.2,
+     "pour fsTri gl.js:396 <  127.0.0.1:45907"
+    ],
+    [
+     0.1,
+     "stamp Object.draw spill.js:572 < Object.stamp spill.js:612"
+    ],
+    [
+     0,
+     "dplain Mesh.draw gl.js:757 <  at M.draw (eval at evaluate (:311:30), <anonymous>:211:59)"
+    ],
+    [
+     0,
+     "section fsTri gl.js:396 < Object.paint section.js:1384"
+    ]
+   ],
+   "MB moved": [
+    [
+     13.6,
+     "tsr fsTri gl.js:396 < Object.addUp render.js:1100"
+    ],
+    [
+     6.3,
+     "clothA HeroCloth.draw anim.js:2436 < Object.drawCloths render.js:670"
+    ],
+    [
+     4.2,
+     "comp fsTri gl.js:396 < Object.render render.js:875"
+    ],
+    [
+     4.2,
+     "laid fsTri gl.js:396 < Object.laid spill.js:801"
+    ],
+    [
+     3.4,
+     "grade fsTri gl.js:396 < Object.render render.js:932"
+    ],
+    [
+     3.4,
+     "keen fsTri gl.js:396 < Object.render render.js:938"
+    ],
+    [
+     2.8,
+     "pour fsTri gl.js:396 <  127.0.0.1:45907"
+    ],
+    [
+     2.5,
+     "bead Object.gather spill.js:2656 < Object.all spill.js:2749"
+    ],
+    [
+     2.1,
+     "dcloth HeroCloth.draw anim.js:2436 < Object.drawCloths render.js:670"
+    ],
+    [
+     2.1,
+     "dry fsTri gl.js:396 < Object.dry spill.js:981"
+    ],
+    [
+     1.1,
+     "stamp Object.draw spill.js:572 < Object.stamp spill.js:612"
+    ],
+    [
+     0.6,
+     "vol fsTri gl.js:396 < Object.render render.js:856"
+    ],
+    [
+     0.5,
+     "ripple fsTri gl.js:396 < Object.ripples render.js:704"
+    ],
+    [
+     0.4,
+     "vblur fsTri gl.js:396 < Object.render render.js:859"
+    ],
+    [
+     0.4,
+     "flow fsTri gl.js:396 < Object.flow spill.js:727"
+    ],
+    [
+     0.2,
+     "rclothA HeroCloth.draw anim.js:2436 < Object.drawCloths render.js:670"
+    ],
+    [
+     0.2,
+     "down fsTri gl.js:396 < Object.render render.js:890"
+    ],
+    [
+     0.2,
+     "glow fsTri gl.js:396 < Object.render render.js:896"
+    ],
+    [
+     0.1,
+     "contact Object.drawContact ground.js:692 < Object.render render.js:839"
+    ],
+    [
+     0.1,
+     "dplain Mesh.draw gl.js:757 <  at M.draw (eval at evaluate (:311:30), <anonymous>:211:59)"
+    ],
+    [
+     0,
+     "keen Object.dry spill.js:977 < Object.flush spill.js:935"
+    ],
+    [
+     0,
+     "lying fsTri gl.js:396 < Object.look spill.js:1078"
+    ]
+   ],
+   "thousand pixels": [
+    [
+     1048.6,
+     "dcloth HeroCloth.draw anim.js:2436 < Object.drawCloths render.js:670"
+    ],
+    [
+     849.5,
+     "tsr fsTri gl.js:396 < Object.addUp render.js:1100"
+    ],
+    [
+     849.5,
+     "grade fsTri gl.js:396 < Object.render render.js:932"
+    ],
+    [
+     849.5,
+     "keen fsTri gl.js:396 < Object.render render.js:938"
+    ],
+    [
+     527,
+     "clothA HeroCloth.draw anim.js:2436 < Object.drawCloths render.js:670"
+    ],
+    [
+     527,
+     "comp fsTri gl.js:396 < Object.render render.js:875"
+    ],
+    [
+     262.1,
+     "dry fsTri gl.js:396 < Object.dry spill.js:981"
+    ],
+    [
+     262.1,
+     "laid fsTri gl.js:396 < Object.laid spill.js:801"
+    ],
+    [
+     174.8,
+     "pour fsTri gl.js:396 <  127.0.0.1:45907"
+    ],
+    [
+     154.1,
+     "bead Object.gather spill.js:2656 < Object.all spill.js:2749"
+    ],
+    [
+     131.4,
+     "contact Object.drawContact ground.js:692 < Object.render render.js:839"
+    ],
+    [
+     131.1,
+     "ripple fsTri gl.js:396 < Object.ripples render.js:704"
+    ],
+    [
+     66.4,
+     "stamp Object.draw spill.js:572 < Object.stamp spill.js:612"
+    ],
+    [
+     52.9,
+     "vol fsTri gl.js:396 < Object.render render.js:856"
+    ],
+    [
+     52.9,
+     "vblur fsTri gl.js:396 < Object.render render.js:859"
+    ],
+    [
+     52.9,
+     "down fsTri gl.js:396 < Object.render render.js:890"
+    ],
+    [
+     52.9,
+     "glow fsTri gl.js:396 < Object.render render.js:896"
+    ],
+    [
+     28.2,
+     "dplain Mesh.draw gl.js:757 <  at M.draw (eval at evaluate (:311:30), <anonymous>:211:59)"
+    ],
+    [
+     26.8,
+     "rclothA HeroCloth.draw anim.js:2436 < Object.drawCloths render.js:670"
+    ],
+    [
+     24.6,
+     "flow fsTri gl.js:396 < Object.flow spill.js:727"
+    ],
+    [
+     4.1,
+     "keen Object.dry spill.js:977 < Object.flush spill.js:935"
+    ],
+    [
+     0.2,
+     "lying fsTri gl.js:396 < Object.look spill.js:1078"
+    ]
+   ],
+   "dom": [
+    [
+     1,
+     "foe gauge attributes style"
+    ],
+    [
+     0.5,
+     "B attributes style"
+    ],
+    [
+     0.5,
+     "I attributes style"
+    ],
+    [
+     0,
+     "low attributes style"
+    ],
+    [
+     0,
+     "#say attributes class"
+    ],
+    [
+     0,
+     "#st attributes class"
+    ],
+    [
+     0,
+     "#nc attributes class"
+    ],
+    [
+     0,
+     "#notes attributes hidden"
+    ],
+    [
+     0,
+     "sub radio childList "
+    ],
+    [
+     0,
+     "#hint attributes class"
+    ]
+   ],
+   "large": [
+    [
+     0,
+     "1.5 MB Object.send tissue.js:1125 < TisChain.make tissue.js:2173"
+    ],
+    [
+     0,
+     "1.5 MB Object.send tissue.js:1125 < TisBit.make tissue.js:2576"
+    ],
+    [
+     0,
+     "1.5 MB Object.send tissue.js:1125 < TisSheet.make tissue.js:1466"
+    ]
+   ],
+   "triangles": [
+    [
+     19308.6,
+     "Object.run undergrowth.js:587 < Object.draw undergrowth.js:627"
+    ],
+    [
+     13320,
+     "hero"
+    ],
+    [
+     10757.4,
+     "Object.run undergrowth.js:587 < Object.draw undergrowth.js:625"
+    ],
+    [
+     9630.1,
+     "ground, in squares"
+    ],
+    [
+     8679.6,
+     "choir"
+    ],
+    [
+     8196.5,
+     "Hide.draw wounds.js:892 < Object.drawScene render.js:649"
+    ],
+    [
+     5833,
+     "hearth"
+    ],
+    [
+     5658.7,
+     "mourner"
+    ],
+    [
+     5132.6,
+     "Swarm.run fish.js:780 < Swarm.draw fish.js:791"
+    ],
+    [
+     3983,
+     "ven_smoker"
+    ],
+    [
+     3858.4,
+     "Object.draw tissue.js:3324 < Object.solid wounds.js:4014"
+    ],
+    [
+     3726,
+     "ven_slagwall"
+    ],
+    [
+     3366.8,
+     "Mesh.part gl.js:794 < Object.draw skyline.js:112"
+    ],
+    [
+     3024.3,
+     "choirBass"
+    ],
+    [
+     2691.7,
+     "hol_bell"
+    ],
+    [
+     2466.5,
+     "hol_lamp"
+    ],
+    [
+     2335.7,
+     "choir far"
+    ],
+    [
+     2094.2,
+     "choirTenor"
+    ],
+    [
+     1821.6,
+     "other coarse"
+    ],
+    [
+     1799,
+     "hol_maul"
+    ],
+    [
+     1751.7,
+     "Object.own carve.js:363 < Object.draw carve.js:343"
+    ],
+    [
+     1722.8,
+     "ven_worms coarse"
+    ],
+    [
+     1648.1,
+     "ven_gate"
+    ],
+    [
+     1576.9,
+     "ven_slagwall coarse"
+    ],
+    [
+     1560,
+     "chain"
+    ],
+    [
+     1500,
+     "fluke"
+    ],
+    [
+     1484.2,
+     "hol_lead"
+    ],
+    [
+     1475.1,
+     "other"
+    ],
+    [
+     1338,
+     "ven_stack coarse"
+    ],
+    [
+     1330,
+     "sty_line"
+    ],
+    [
+     1307.5,
+     "hol_prow"
+    ],
+    [
+     1294.9,
+     "hol_bare"
+    ],
+    [
+     1294.7,
+     "x_lamp"
+    ],
+    [
+     1290.2,
+     "ven_mould coarse"
+    ],
+    [
+     1008,
+     "hol_bare coarse"
+    ],
+    [
+     907.9,
+     "hol_whole coarse"
+    ],
+    [
+     826.8,
+     "ven_crag coarse"
+    ],
+    [
+     771,
+     "hol_whole"
+    ],
+    [
+     623.8,
+     "hol_stub"
+    ],
+    [
+     605.9,
+     "hol_maw coarse"
+    ]
+   ],
+   "triangles in the shadows": [
+    [
+     5096,
+     "choir far"
+    ],
+    [
+     4611.9,
+     "Swarm.run fish.js:780 < Swarm.draw fish.js:787"
+    ],
+    [
+     2791.4,
+     "Hide.draw wounds.js:892 < Object.drawScene render.js:649"
+    ],
+    [
+     2623,
+     "hearth coarse"
+    ],
+    [
+     2516,
+     "hero far"
+    ],
+    [
+     2123,
+     "mourner far"
+    ],
+    [
+     884,
+     "x_lamp coarse"
+    ],
+    [
+     761,
+     "choirBass far"
+    ],
+    [
+     758,
+     "hol_prow coarse"
+    ],
+    [
+     743,
+     "hol_bare far"
+    ],
+    [
+     696.6,
+     "Object.own carve.js:363 < Object.draw carve.js:343"
+    ],
+    [
+     696,
+     "chain far"
+    ],
+    [
+     439,
+     "hol_lead coarse"
+    ],
+    [
+     378,
+     "hol_lamp far"
+    ],
+    [
+     372,
+     "lantern far"
+    ],
+    [
+     352,
+     "hol_whole far"
+    ],
+    [
+     268,
+     "fluke far"
+    ],
+    [
+     253,
+     "choirTenor far"
+    ],
+    [
+     250,
+     "hol_bell far"
+    ],
+    [
+     194,
+     "hol_maw far"
+    ],
+    [
+     160,
+     "hol_stub far"
+    ],
+    [
+     132,
+     "hol_maul far"
+    ]
+   ],
+   "triangles in the mirror": [
+    [
+     1599.6,
+     "Mesh.part gl.js:794 < Object.draw skyline.js:112"
+    ],
+    [
+     1395.7,
+     "Hide.draw wounds.js:892 < Object.drawScene render.js:649"
+    ],
+    [
+     1003.9,
+     "other coarse"
+    ],
+    [
+     578.7,
+     "hero farthest"
+    ],
+    [
+     454.9,
+     "choir farthest"
+    ],
+    [
+     204,
+     "ven_slagwall farthest"
+    ],
+    [
+     193,
+     "ven_crag farthest"
+    ],
+    [
+     192.1,
+     "ven_smokerb farthest"
+    ],
+    [
+     191.6,
+     "ven_mould farthest"
+    ],
+    [
+     189,
+     "hol_lamp far"
+    ],
+    [
+     186,
+     "hol_bare farthest"
+    ],
+    [
+     185.2,
+     "ven_clinker farthest"
+    ],
+    [
+     178.5,
+     "hol_prow far"
+    ],
+    [
+     169.7,
+     "ven_furnace farthest"
+    ],
+    [
+     162.9,
+     "ven_stack farthest"
+    ],
+    [
+     161.7,
+     "ven_smoker farthest"
+    ],
+    [
+     160,
+     "chain farthest"
+    ],
+    [
+     129.1,
+     "hol_whole far"
+    ],
+    [
+     106.4,
+     "hol_lead far"
+    ],
+    [
+     104,
+     "ven_crucibles farthest"
+    ],
+    [
+     98,
+     "Object.own carve.js:363 < Object.draw carve.js:343"
+    ],
+    [
+     88.6,
+     "ven_smoker far"
+    ]
+   ],
+   "how far the levels are drawn in (R.thrift; 100: not at all)": [
+    [
+     36.1,
+     "on average"
+    ]
+   ],
+   "calls, in the picture with the most of them (1227)": [
+    [
+     114,
+     "uniform4fv Program.flush gl.js:250 <  at gl.<computed> [as drawElements] (eval at evaluate (:311:30), <anonymous>:176:45)"
+    ],
+    [
+     95,
+     "bindVertexArray Mesh.draw gl.js:753 <  at M.draw (eval at evaluate (:311:30), <anonymous>:211:59)"
+    ],
+    [
+     69,
+     "drawElements Mesh.draw gl.js:757 <  at M.draw (eval at evaluate (:311:30), <anonymous>:211:59)"
+    ],
+    [
+     46,
+     "useProgram Program.use gl.js:175 < use render.js:587"
+    ],
+    [
+     29,
+     "uniform4fv Program.flush gl.js:250 <  at gl.<computed> [as drawElementsInstanced] (eval at evaluate (:311:30), <anonymous>:176:45)"
+    ],
+    [
+     26,
+     "drawElementsInstanced Mesh.draw gl.js:756 <  at M.draw (eval at evaluate (:311:30), <anonymous>:211:59)"
+    ],
+    [
+     18,
+     "bindVertexArray Object.own carve.js:354 < Object.draw carve.js:343"
+    ],
+    [
+     17,
+     "drawElements Object.own carve.js:367 < Object.draw carve.js:343"
+    ],
+    [
+     16,
+     "activeTexture Program.set gl.js:187 < Object.drawCloths render.js:665"
+    ],
+    [
+     16,
+     "bindTexture Program.set gl.js:188 < Object.drawCloths render.js:665"
+    ],
+    [
+     14,
+     "uniform4fv Program.flush gl.js:250 <  at gl.<computed> [as drawArrays] (eval at evaluate (:311:30), <anonymous>:176:45)"
+    ],
+    [
+     14,
+     "uniform4fv Program.flush gl.js:250 <  at gl.<computed> [as drawArraysInstanced] (eval at evaluate (:311:30), <anonymous>:176:45)"
+    ]
+   ]
+  },
+  "late": []
+ }
+]

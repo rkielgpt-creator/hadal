@@ -1,0 +1,13 @@
+<script>document.documentElement.classList.add('js');</script>
+<style>
+/* what a preview shows: mail, chat, Drive and Files open the page but never run it. The first line above hides all this when scripts do run */
+.js #peek{display:none}html:not(.js) #load>p,html:not(.js) #load>i{display:none}
+#peek{max-width:25em;font-size:20px;line-height:1.45;text-wrap:balance;color:#e9e2d0;user-select:text;-webkit-user-select:text}#peek b{display:block;font-weight:400;font-size:26px;line-height:1.25;margin-bottom:14px;color:#fff3dc}#peek span{display:block;margin-top:10px}
+#peek a{display:inline-block;margin-top:16px;padding:14px 22px;border:1px solid #f3ad58;background:#7a3d1050;color:#fff3dc;text-decoration:none;pointer-events:auto}#peek small{display:block;margin-top:16px;font-size:17px;color:#a9b6b1}
+#peek .hand,#peek.file .web,#peek:not(.file) .file{display:none}@media (hover:none) and (pointer:coarse){#peek .desk{display:none}#peek.file .hand{display:block}}
+@media (max-height:460px){html:not(.js) #load{gap:8px}html:not(.js) #load .mark{width:auto;height:24vh}#peek{font-size:17px}#peek b{font-size:22px;margin-bottom:6px}#peek a{margin-top:10px;padding:11px 22px}#peek small{margin-top:9px;font-size:15px}}
+</style>
+<div id="peek"><div class="file"><b>This is only a preview. The game can’t play inside it.</b>
+<div class="desk"><span>Download this file to your computer, then double-click it. It opens in your web browser, and the game begins.</span><small>If it opens as another preview, right-click the file, choose “Open with”, and pick Chrome, Edge, Safari or Firefox.</small></div>
+<div class="hand"><span>Phones only show files like this one. To play here, open the game’s own page:</span><a href="https://rkielgpt-creator.github.io/hadal/">Play Hadal</a><small>Or open this file on a computer, in a web browser.</small></div></div>
+<div class="web"><b>The game can’t start yet.</b><span>JavaScript is switched off for this page. Turn it on in your browser’s settings, then load the page again.</span></div></div>
