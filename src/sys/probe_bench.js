@@ -234,10 +234,12 @@ Object.assign(Probe, {
         compressedTexSubImage2D: views,
         compressedTexSubImage3D: views,
       };
+    // (all of it behind the guards of core/many.js, where only what truly goes to the card arrives: Many.door)
     for (const k in pre) {
-      const f = pre[k];
-      T.real[k] = P[k];
-      g[k] = function () {
+      const f = pre[k],
+        at = Many.door(k);
+      T.real[k] = Object.hasOwn(at, k) ? at[k] : P[k];
+      at[k] = function () {
         f.apply(null, arguments);
         return T.real[k].apply(g, arguments);
       };
@@ -247,7 +249,8 @@ Object.assign(Probe, {
       const d = Object.getOwnPropertyDescriptor(P, k);
       if (typeof d.value !== 'function' || !/^(get|is(?!ContextLost)|check|create|clientWait|finish|readPixels|texStorage|texImage|renderbufferStorage|framebuffer|compile|link|generateMipmap|copyTex|blitFramebuffer)/.test(k)) continue;
       // (through T.real in every case, so that `dumb` can take the card away from under it)
-      const tracked = k in T.real,
+      const at = Many.door(k),
+        tracked = k in T.real,
         inner = tracked ? T.real[k] : null,
         timed = function () {
           const t = performance.now(),
@@ -257,7 +260,7 @@ Object.assign(Probe, {
           return r;
         };
       if (tracked) T.real[k] = timed;
-      else (T.real[k] = d.value), (g[k] = timed);
+      else (T.real[k] = Object.hasOwn(at, k) ? at[k] : d.value), (at[k] = timed);
     }
     // a way to draw: the program, what it draws into, the layout of the vertices, how it is blended. The driver builds each to order at its first draw
     const way = (p, kd) => {
@@ -301,8 +304,9 @@ Object.assign(Probe, {
     };
     for (const k of this.DRAWS) {
       const kd = k === 'drawArrays' ? 0 : /Arrays/.test(k) ? 1 : 2;
-      T.real[k] = g[k]; // as initGL has made them: they send the uniforms first
-      g[k] = (a, b, c, d, e) => {
+      const at = Many.door(k);
+      T.real[k] = at[k]; // as initGL has made them: they send the uniforms first
+      at[k] = (a, b, c, d, e) => {
         const p = Program.cur,
           r = T.real[k];
         if (p && p.name && T.fb) {
@@ -314,16 +318,17 @@ Object.assign(Probe, {
     }
     const y = caps.multi,
       x = caps.dbi;
-    if (y && y.multiDrawElementsWEBGL) {
-      const many = y.multiDrawElementsWEBGL;
-      T.real.many = (...a) => many.apply(y, a);
-      y.multiDrawElementsWEBGL = (...a) => {
+    for (const k of ['multiDrawElementsWEBGL', 'multiDrawElementsInstancedWEBGL']) {
+      if (!y || !y[k]) continue;
+      const many = y[k];
+      T.real[k] = (...a) => many.apply(y, a);
+      y[k] = (...a) => {
         const p = Program.cur;
         if (p && p.name && T.fb) {
           const w = way(p, 2);
-          if (!T.seen.has(w)) return T.seen.add(w), first(p, 2, () => T.real.many(...a));
+          if (!T.seen.has(w)) return T.seen.add(w), first(p, 2, () => T.real[k](...a));
         }
-        T.real.many(...a);
+        T.real[k](...a);
       };
     }
     if (x && x.colorMaskiOES) {
@@ -356,9 +361,9 @@ Object.assign(Probe, {
       if (typeof d.value !== 'function' || /^(get(?!BufferSub)|is|check|create|fence|client|constructor|texStorage|renderbufferStorage|framebuffer|bindTexture|bindFramebuffer|bindRenderbuffer|compile|link|shaderSource|attach|bindAttrib|useProgram|uniform1i)/.test(k)) continue;
       if (this.DRAWS.includes(k)) T.real[k] = () => Program.flush();
       else if (k in T.real) T.real[k] = no;
-      else if (!Object.hasOwn(g, k)) g[k] = no;
+      else Many.door(k)[k] = no;
     }
-    if (T.real.many) T.real.many = () => Program.flush();
+    for (const k of ['multiDrawElementsWEBGL', 'multiDrawElementsInstancedWEBGL']) if (T.real[k]) T.real[k] = no;
     this.dumbed = true;
   },
   // every call counted, as tests/budget.mjs counts them: on for the pictures that are counted, then off again
@@ -370,8 +375,11 @@ Object.assign(Probe, {
     if (!on) {
       if (!C.was) return;
       C.close();
-      for (const k in C.was) C.was[k] ? (g[k] = C.was[k]) : delete g[k];
-      if (C.many) caps.multi.multiDrawElementsWEBGL = C.many;
+      for (const k in C.was) {
+        const at = Many.door(k);
+        C.was[k] ? (at[k] = C.was[k]) : delete at[k];
+      }
+      for (const k in C.many) caps.multi[k] = C.many[k];
       C.was = C.many = null;
       C.mo.disconnect();
       return;
@@ -398,11 +406,12 @@ Object.assign(Probe, {
     for (const k of Object.getOwnPropertyNames(P)) {
       const d = Object.getOwnPropertyDescriptor(P, k);
       if (typeof d.value !== 'function' || k === 'constructor') continue;
-      const was = (C.was[k] = Object.hasOwn(g, k) ? g[k] : null),
+      const at = Many.door(k),
+        was = (C.was[k] = Object.hasOwn(at, k) ? at[k] : null),
         f = was || d.value,
         drawn = this.DRAWS.includes(k),
-        ask = /^(get(?!Extension)|is(?!Context)|check|clientWait|fenceSync|finish)/.test(k);
-      g[k] = function (...a) {
+        ask = /^(get(?!Extension)|is(?!Context)|check|clientWait|fenceSync|finish)/.test(k) && !(k === 'isEnabled' && Many.on); // (many.js answers that one itself)
+      at[k] = function (...a) {
         C.calls++;
         if (ask || (k === 'readPixels' && !T.hold[g.PIXEL_PACK_BUFFER])) C.asks++, (C.who[k] = (C.who[k] || 0) + 1);
         const o = C.open;
@@ -429,9 +438,11 @@ Object.assign(Probe, {
       };
     }
     const y = caps.multi;
-    if (y && y.multiDrawElementsWEBGL) {
-      const many = (C.many = y.multiDrawElementsWEBGL);
-      y.multiDrawElementsWEBGL = (...a) => {
+    C.many = {};
+    for (const k of ['multiDrawElementsWEBGL', 'multiDrawElementsInstancedWEBGL']) {
+      if (!y || !y[k]) continue;
+      const many = (C.many[k] = y[k]);
+      y[k] = (...a) => {
         C.calls++;
         C.draws++;
         if (C.open) C.open.drawn = 1;

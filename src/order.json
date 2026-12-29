@@ -19,6 +19,7 @@
    "math",
    "registry",
    "gl",
+   "many",
    "shared",
    "textures",
    "gore_glsl",
