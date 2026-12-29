@@ -169,6 +169,7 @@ const App = {
     const all = this.need(id),
       quick = Work.ms;
     World.leave();
+    if (Snd.ix && Snd.ctx) Snd.echoes(id); // how its rooms answer
     Assets.only(all);
     Work.ms = 30;
     const slow = setTimeout(() => this.word('Lowering the line'), 1500);
@@ -475,7 +476,7 @@ const App = {
     this.last = t;
     if (this.paused) {
       this.meterFrames = this.meterTime = 0;
-      return;
+      return void Governor.resting(); // the sea stands still behind a page: a moment to find out what the card can do
     }
     const worked = this.worked;
     this.undrawn = 0;
@@ -516,6 +517,7 @@ const App = {
     return 0;
   },
   frame(dt) {
+    dt = max(dt, 1e-4); // two turns of the screen can carry the same time: speeds are ways divided by it, and one 0 / 0 ends up in the camera and turns the picture black for good
     try {
       Mesh.tris = 0;
       Purse.open((this.t0 = performance.now()));
@@ -529,6 +531,7 @@ const App = {
       const asked = Governor.begin();
       Perf.mark('draw');
       R.render(G.focus || G.player.pos);
+      for (let i = Governor.extra(); i > 0; i--) R.render(G.focus || G.player.pos); // (he stands still, and the card is being weighed)
       if (Warm.left && Warm.left.length && !window.MANUAL) Warm.step(0);
       if (asked) Governor.end(asked);
       Purse.draw += (min(6, performance.now() - moved) - Purse.draw) * 0.05;
