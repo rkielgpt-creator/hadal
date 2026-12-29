@@ -197,6 +197,18 @@ if (flag('mac')) {
     if (sid) await fetch(`http://127.0.0.1:4723/session/${sid}`, { method: 'DELETE' }).catch(() => 0);
     sh('pkill -x Safari; pkill -x safaridriver');
   }
+  // Chrome on the same machine and card (--macchrome): what Safari's numbers are to be held against
+  if (flag('macchrome')) {
+    const shot = () => sh(`screencapture -x /tmp/chrome.png && sips -Z 900 /tmp/chrome.png --out '${base}/shots/fight_bench/macchrome.png' > /dev/null`);
+    let n = 0;
+    for (const region of scenes) {
+      const r = await one(`${region}-macchrome`, region, u => sh(`open -na 'Google Chrome' --args --user-data-dir=/tmp/chrome-bench --no-first-run --no-default-browser-check --disable-search-engine-choice-screen --autoplay-policy=no-user-gesture-required '${u}'`), shot);
+      if (r !== 'ok' && !n) break;
+      n += r === 'ok';
+    }
+    console.log(shot());
+    sh("pkill -f 'Google Chrome'");
+  }
   if (!flag('nosim')) {
     let D = {};
     try { D = JSON.parse(sh('xcrun simctl list devices available -j', 120)).devices; } catch (e) { console.log('no simulator to be had: ' + e.message.slice(0, 200)); }
