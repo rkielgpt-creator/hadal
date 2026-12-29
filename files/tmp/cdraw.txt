@@ -1,0 +1,9 @@
+kills | upd ms: median most, pictures over 8 ms | draw ms: median most | draws calls KB passes ktris | buf tex vao bufMB | heap MB | dead frozen pieces(resting) flames | stains pools
+    4 | 4.2 2621 126 | 4.4 108747 | 110 746 468 16 217 | 551 82 189 39 | 95 | 3 0 3(1) 0 | 1024 12
+    9 | 6.3 65523 237 | 5.2 165734 | 129 880 497 18 213 | 651 88 241 47 | 104 | 1 0 7(3) 2 | 1024 12
+   14 | 5.1 111376 215 | 4.2 148785 | 140 907 529 18 209 | 652 87 238 47 | 109 | 2 0 7(5) 0 | 1024 12
+   21 | 4.1 70 131 | 3.3 95120 | 133 865 396 18 210 | 665 87 252 48 | 109 | 3 0 7(3) 0 | 1024 12
+   25 | 4.9 59680 179 | 3.7 177326 | 157 985 543 18 242 | 654 92 245 47 | 114 | 1 0 6(6) 2 | 1024 12
+   30 | 4.4 71111 98 | 3.2 112639 | 137 895 447 17 199 | 650 90 234 47 | 113 | 1 0 7(3) 2 | 1024 12
+page.evaluate: Target page, context or browser has been closed
+    at /home/runner/work/hadal/hadal/tests/carnage.mjs:67:22
