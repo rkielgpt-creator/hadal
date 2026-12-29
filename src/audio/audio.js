@@ -597,7 +597,7 @@ const Snd = {
     }
   },
   play_(name, o) {
-    if (!this.on() || this.muted) return null;
+    if (!this.on() || this.muted || Perf.off.sound) return null;
     const c = this.ctx,
       t = c.currentTime;
     if (o.breath && t < this.shout + 0.4) return null; // it was still being unfolded when he shouted
@@ -1953,11 +1953,20 @@ const Snd = {
     }
     if ((this.lookT = (this.lookT || 0) - dt) < 0 && typeof G !== 'undefined' && G.foes) {
       this.lookT = 1.5;
-      for (const f of G.foes) if (!f.dead) this.attend(f);
-      if (this.lean) for (const n of this.wanted()) this.cell(n);
+      this.looks = G.foes.filter(f => !f.dead);
+      if (this.lean) this.looks.push(...this.wanted().filter(n => !this.cells[n]));
+      // a fight begins: what it is sure to ask for soon lies ready before the first blow
+      const hot = this.hot > 0.1;
+      if (hot && !this.wasHot) this.looks.push(...SOON.map(n => [n]));
+      this.wasHot = hot;
     }
+    // one in each picture: to ask for a pack or a piece of music is work, and where one comes there are five
+    const q = this.looks.pop();
+    if (typeof q === 'string') this.cell(q);
+    else if (q) q.pos ? this.attend(q) : this.warm(q[0]);
     this.small(dt);
   },
+  looks: [],
   // the packs a creature needs. A phone has them only while it is near: a keeper's alone can be nine megabytes
   attend(f) {
     if (this.lean && f.pos && Math.hypot(f.pos[0] - this.pos[0], f.pos[2] - this.pos[2]) > 55) return;
@@ -1966,6 +1975,8 @@ const Snd = {
       this.asked[p] = this.now();
       this.need(p);
     }
+    // what it says first, when it sees him
+    if (f.pos && Math.hypot(f.pos[0] - this.pos[0], f.pos[2] - this.pos[2]) < 30) for (const w of ['Notice', 'Wake']) this.warm(this.kind(f) + w);
   },
   asked: {}, // pack of a creature → when it was last near, or last heard
   packsOf(f) {
