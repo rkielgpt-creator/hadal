@@ -1,14 +1,25 @@
 {
  "name": "Hadal",
- "version": "0.13.1",
+ "version": "0.13.2",
  "date": "29 December 2026",
  "memo": [],
- "build": 19,
- "hash": "f6393e9364",
+ "build": 20,
+ "hash": "e456d1a374",
  "site": "https://rkielgpt-creator.github.io/hadal/",
  "saves": 1,
  "shell": 1,
  "past": [
+  {
+   "version": "0.13.1",
+   "date": "29 December 2026",
+   "memo": [
+    "Mended: the game could stand still at a beacon after the waves of foes, and again every time the save was opened. What stopped it can't stop it any more.",
+    "If anything else ever breaks, only that part drops out and the descent goes on. The pause has \"Runs badly? Copy a report\", and it now says what broke.",
+    "Blows that throw blood or limbs no longer make the game wait for the graphics chip.",
+    "Every picture takes three drawing steps fewer and looks the same. The bars are as sharp as before.",
+    "Foes behind you no longer live at half pace."
+   ]
+  },
   {
    "version": "0.13",
    "date": "29 December 2026",
@@ -213,19 +224,16 @@
    ]
   }
  ],
- "size": 52447291,
- "wire": 48072141,
- "list": "c4e78f8aeb9862ca52b796ac023231626fbd8ee9dff9a155a815e1e4d7504be1",
+ "size": 52448318,
+ "wire": 48072400,
+ "list": "dbcc32c4b66e2433d4b663508c2c33b3368bcff0cd1a579a014eecf09c5cb818",
  "whole": [
-  149893138,
-  "961aab9d5658cabe02a7e92cd7cd2a44d5a1cdea5c8fae7d9b7eae783e8909b5",
-  109306211
+  149893826,
+  "a9ddd6cb27b12b33d80e5f8d0b15f14265aaeb84369296d5829402437a963241",
+  109306341
  ],
  "details": [
-  "Mended: the game could stand still at a beacon after the waves of foes, and again every time the save was opened. What stopped it can't stop it any more.",
-  "If anything else ever breaks, only that part drops out and the descent goes on. The pause has \"Runs badly? Copy a report\", and it now says what broke.",
-  "Blows that throw blood or limbs no longer make the game wait for the graphics chip.",
-  "Every picture takes three drawing steps fewer and looks the same. The bars are as sharp as before.",
-  "Foes behind you no longer live at half pace."
+  "Mended: a sinker on the line stopped the picture, and again every time that save was opened. Saves that stood still open again, with everything in them. All 27 sinkers have been worn, taken off, saved and brought back.",
+  "A fault in the sound can no longer stop the picture either."
  ]
 }

@@ -1,4 +1,7 @@
-{% raw %} a red rind, darker cones inside, a pale hollow in the middle
+{% raw %},be);C=mix(C,vec3(.22,.012,.02),vs*.5);}
+   else if(ty==5){ // roe, packed in its skin
+    vec4 e=cel(ol*190.,s+7.);float r=sat01(1.-e.y/.52);C=EGGS*(.35+.75*r)*(.85+.3*e.z);C=mix(C,vec3(.012,.012,.014),smoothstep(.2,.12,length(vec2(e.y,0.)))*.9);C=mix(ORGAN*.5,C,smoothstep(0.,.12,r));H=h+.003*sqrt(r);Q=.1;F=.1;G=0.;}
+   else{ // kidney: a red rind, darker cones inside, a pale hollow in the middle
     float cn=.5+.5*sin(atan(ol.y,ol.x)*7.);C=mix(o*vec3(2.1,.8,.7),o*vec3(1.2,.45,.5),smoothstep(.75,.6,rr)*(.4+.6*cn));C=mix(C,FAT*.9,smoothstep(.32,.2,rr));H=h;Q=.16;F=.15;}
    C*=.45+.55*smoothstep(0.,.0035,be);}
   // the lining of the wall: a thin shining sheet
@@ -47824,7 +47827,7 @@ class HeroRig {
 
     let lift = 0;
     if (q.out) {
-      const v = min(vdist(A, P[q.i]) / dt, 7);
+      const v = P[q.i] ? min(vdist(A, P[q.i]) / dt, 7) : 0;
       q.gone += dt * (2 + 1.4 * v);
       lift = 0.55 * v * v * max(0, 0.45 + n1(q.gone + 9 * q.i)) * h * h;
       qrotTo(HR_W, Rr[q.par], q.out);
@@ -47872,8 +47875,9 @@ class HeroRig {
     }
 
     const d = vnormTo(HR_D, vsubTo(HR_D, t, A));
-    Rr[q.i] = qmulTo(M.R[q.i], qfromToTo(HR_Q, rest, d), Rr[q.par]);
-    P[q.i] = vcopy(M.P[q.i], A);
+
+    Rr[q.i] = qmulTo(M.R[q.i] || (M.R[q.i] = [0, 0, 0, 1]), qfromToTo(HR_Q, rest, d), Rr[q.par]);
+    P[q.i] = vcopy(M.P[q.i] || (M.P[q.i] = [0, 0, 0]), A);
   }
   upload(row) {
     for (let i = 0; i < this.n; i++) R.setBone(row, i, this.R[i], this.P[i], this.b[i]);
@@ -50756,7 +50760,7 @@ class HeroBody {
       const a = { mesh, m: m4(), em: 1, rim: 0.3 },
         an = [1.25, 0.82, 0.42][k],
         q = {
-          i: 60 + k,
+          i: this.rig.n + this.worn.length,
           par: 1,
           p: [sin(an) * 0.212, 1.028 - 0.006 * k, cos(an) * 0.186],
           l: 0.075 + 0.012 * k,
@@ -135526,6 +135530,7 @@ Object.assign(Snd, {
     let sum = 0;
     for (let i = 0; i < n; i++) {
       const p = P[Math.floor(((i + 0.5) * P.length) / n)];
+      if (!p) continue;
       for (let j = i * 3, a = 0; a < 3; j++, a++) {
         const v = q.fresh ? 0 : (p[a] - q.at[j]) / s;
         q.at[j] = p[a];
@@ -140291,7 +140296,13 @@ const App = {
       Perf.turn(), Perf.mark('update');
       G.update(dt);
       Perf.end(), Perf.mark('sound');
-      if (!Perf.off.sound) Snd.update(dt);
+
+      if (!Perf.off.sound && !this.resting('sound'))
+        try {
+          Snd.update(dt);
+        } catch (e) {
+          this.fault('sound', e);
+        }
       Perf.end();
       if (G.mode === 'away') return;
       const moved = performance.now();
@@ -140303,7 +140314,12 @@ const App = {
       if (asked) Governor.end(asked);
       Purse.draw += (min(6, performance.now() - moved) - Purse.draw) * 0.05;
       Perf.end(), Perf.mark('work');
-      Work.turn(this.t0);
+      if (!this.resting('work'))
+        try {
+          Work.turn(this.t0);
+        } catch (e) {
+          this.fault('work', e);
+        }
       Perf.end();
       this.worked = (performance.now() - this.t0) / 1000;
       if (asked) Governor.handed();
