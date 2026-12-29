@@ -62,18 +62,21 @@ const UI = {
     $('#stage').insertAdjacentHTML(
       'beforeend',
       `
-<div id="probe"></div><div id="touch"><div class="stk" id="sl"><i></i></div><div class="stk" id="sr"><i></i></div>${Object.keys(this.NAME)
+<div id="sheet"><div id="probe"></div><div id="touch"><div class="stk" id="sl"><i></i></div><div class="stk" id="sr"><i></i></div>${Object.keys(this.NAME)
         .map(a => `<button data-a="${a}" class="${a}" aria-label="${this.NAME[a]}">${ico(a)}</button>`)
         .join('')}</div>
-<div id="hud" class="lay off"><div id="needle" hidden><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18"/><path d="M20 4L27 27 20 23 13 27Z"/></svg><span></span></div><div id="me"><div class="gauge" id="hp" role="meter" aria-label="Life"><span><u></u><b></b></span></div><div id="st"><b></b><i></i></div><div class="belt"><div id="fl"></div><div id="nc" class="nc off"></div></div><div id="dare" class="off"></div><span id="frame-rate" hidden></span></div><div id="boss" class="off"><div></div><div class="gauge cold"><span><u></u><b></b></span></div><em></em></div>${'<div class="foe gauge off"><span><u></u><b></b></span><em></em></div>'.repeat(3)}</div>
+<div id="hud" class="lay off"><div id="needle" hidden><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18"/><path d="M20 4L27 27 20 23 13 27Z"/></svg><span></span></div><div id="me"><div id="hp"></div><div id="st"></div><div class="belt"><div id="fl"></div><div id="nc" class="nc off"></div></div><div id="dare" class="off"></div><span id="frame-rate" hidden></span></div><div id="boss" class="off"><div></div><div class="gauge"></div><em></em></div></div>
 <div class="cb t"></div><div class="cb b"></div>
 <div class="lay" id="forks"></div><div class="lay" id="msgs"><button id="use" class="off"></button><div id="place" class="off"></div><div id="name" class="off"></div><div id="ban" class="off"></div><div id="big" class="off"></div><div id="kept" class="off">Written down</div></div>
 <button id="skip" class="off">Skip</button><button id="cz" class="off" aria-label="Chart">${ico('chart')}</button><button id="pz" class="off" aria-label="Pause"><svg viewBox="0 0 20 20"><path d="M4 2h4v16H4zM12 2h4v16h-4z"/></svg></button>
-${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p></p></div><div id="layers"></div><div class="lay" id="told"><div id="hint" class="off"></div><div id="over"><div id="notes" aria-live="polite"></div><div id="say" class="sub off" aria-live="polite" aria-atomic="true"><p></p></div></div></div>`,
+${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p></p></div><div id="layers"></div><div class="lay" id="told"><div id="hint" class="off"></div><div id="over"><div id="notes" aria-live="polite"></div><div id="say" class="sub off" aria-live="polite" aria-atomic="true"><p></p></div></div></div></div>`,
     );
     this.el = {};
     for (const e of document.querySelectorAll('#stage [id]')) this.el[e.id] = e;
-    this.fb = [...document.querySelectorAll('.foe')];
+    if (window.ResizeObserver) {
+      const o = new ResizeObserver(() => (Marks.stale = 1));
+      for (const k of ['me', 'boss', 'needle']) o.observe(this.el[k]);
+    }
     const on = (i, f) =>
       $('#' + i).addEventListener('click', e => {
         e.stopPropagation();
@@ -122,7 +125,12 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
         e.style[at === 'left' ? 'right' : 'left'] = 'auto';
         e.style.bottom = y - s / 2 + 'px';
         e.style.width = e.style.height = s + 'px';
+        // the same for those who draw it and those who feel for it, so that neither has to ask the page
+        const at_ = { x: cx(side, x), y: Stage.h - y, r: s / 2, on: false, k: 0 };
+        e === this.el.sl ? Input.place(0, at_) : e === this.el.sr ? Input.place(1, at_) : (btn[[...this.el.touch.querySelectorAll('[data-a]')].indexOf(e)] = at_);
       },
+      cx = (side, x) => ((side === 'left') === left ? Stage.w - x : x),
+      btn = [],
       q = k => this.el.touch.querySelector('.' + k),
       lx = il + 24 + 62 * z,
       ly = base + 62 * z,
@@ -155,12 +163,15 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
       const [a, r, s] = L[k];
       put(q(k), 'left', lx + cos(a * D2R) * r * z, ly + sin(a * D2R) * r * z, s * z);
     }
+    Marks.press = btn;
+    Marks.stale = 1;
   },
   vis(k, v) {
     this.el[k].classList.toggle('off', !v);
   },
   device(d) {
     this.dev = d;
+    Marks.stale = 1;
     if (this.S) this.layoutCaption();
     if (this.hintNow) this.renderHint(this.hintNow);
     this.ut = undefined;
@@ -206,7 +217,8 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
     }, 280);
   },
   touchLive() {
-    this.el.touch.classList.toggle('live', G.mode === 'play' && !G.cut && !G.player.dead);
+    this.live = G.mode === 'play' && !G.cut && !G.player.dead;
+    this.el.touch.classList.toggle('live', this.live);
   },
   bars(v) {
     document.body.classList.toggle('cine', v);
@@ -219,6 +231,7 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
     this.touchLive();
   },
   hud(v) {
+    this.hudOn = !!v;
     this.vis('hud', v);
     this.vis('pz', v);
     this.vis('cz', v);
@@ -226,8 +239,9 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
   },
   fade(v, ms) {
     const f = this.el.fade;
-    f.style.transition = `opacity ${ms}ms`;
+    f.style.transition = `opacity ${ms}ms,visibility ${ms}ms`;
     f.style.opacity = v;
+    f.style.visibility = +v ? '' : 'hidden'; // when it has faded
     this.faded = { v: +v, t: performance.now(), ms };
   },
   // is the screen black, or as good as that?
@@ -268,6 +282,7 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
   // dying, and the words that go with it (the story may hand in a line of its own)
   died(line) {
     if (!line && typeof Story !== 'undefined' && Story.little) line = Story.little('died');
+    this.hudOn = false;
     this.vis('hud', 0);
     this.unhint();
     const e = this.el.big;
@@ -300,10 +315,11 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
     this.clearWords();
   },
   deny() {
-    this.again(this.el.me, 'deny');
+    if (Marks.shake || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+    Marks.shake = 1;
   },
   healPulse() {
-    this.again(this.el.hp, 'heal');
+    Marks.heal = 1;
   },
   again(e, c) {
     e.classList.remove(c);
@@ -314,6 +330,7 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
     this.bf = f;
     if (f) this.el.boss.firstElementChild.innerHTML = LET(f.name);
     this.vis('boss', !!f);
+    Marks.stale = 1;
     document.body.classList.toggle('bossing', !!f);
   },
   use(t) {
@@ -439,6 +456,7 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
   },
   // a picture of this moment, for the three descents and the book
   picture(w = 300, h = 200, q = 0.72) {
+    Marks.only = true;
     try {
       R.render(G.focus || G.player.pos);
       const s = App.cv,
@@ -450,6 +468,9 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
       return c.toDataURL('image/jpeg', q);
     } catch (e) {
       return null;
+    } finally {
+      Marks.only = false;
+      Marks.draw(); // what the screen shows next has them
     }
   },
   // the names on a pad's buttons
@@ -615,28 +636,10 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
     Plates.watch(raw);
     if (G.region === 'shoal' && G.mode === 'play' && !Shoal.beyond && G.player.pos[2] <= 114 && G.player.pos[2] > (Chart.far || 0)) Chart.far = G.player.pos[2];
     const p = G.player,
-      E = this.el,
-      s = (e, v) => {
-        v = max(0, min(1, v || 0));
-        if (e._v === undefined || abs(e._v - v) > 0.002 || (v === 0) !== (e._v === 0)) {
-          e._v = v;
-          e.style.transform = `scaleX(${v.toFixed(3)})`;
-        }
-      };
-    const hp = E.hp.firstElementChild.children;
-    s(hp[1], p.hp / p.maxHp);
-    s(hp[0], p.ghost / p.maxHp);
-    const st = sat(p.st / (p.maxSt || 100)),
-      sb = E.st.children;
-    s(sb[0], st);
-    if (abs((sb[1]._v || 0) - st) > 0.002) {
-      sb[1]._v = st;
-      sb[1].style.transform = `translateX(${((st - 1) * 100).toFixed(1)}%)`;
-    }
-    if (this._low !== st < 0.12) E.st.classList.toggle('low', (this._low = st < 0.12));
+      E = this.el;
     // the gauges grow with the levels raised at beacons
     const w = min(1.6, p.maxHp / 100);
-    if (this._w !== w) E.hp.style.setProperty('--w', (this._w = w));
+    if (this._w !== w) E.hp.style.setProperty('--w', (this._w = w)), (Marks.stale = 1);
     const fk = p.flask + '/' + p.maxFlask;
     if (this._fk !== fk) {
       this._fk = fk;
@@ -646,49 +649,16 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
       b.classList.toggle('dim', !p.flask);
     }
     if (this._dk !== Dark.on) E.touch.querySelector('.flare').classList.toggle('shut', (this._dk = Dark.on));
-    if (this.bf) {
-      const f = this.bf,
-        b = E.boss.children[1].firstElementChild.children;
-      s(b[1], f.hp / f.maxHp);
-      s(b[0], f.ghost / f.maxHp);
-      s(E.boss.lastElementChild, f.open > 0 ? 1 : f.stance / f.stanceMax);
-      if (this._red !== !!f.phase2) E.boss.children[1].classList.toggle('red', (this._red = !!f.phase2));
-    }
-    this.foeBars(s);
     this.drift(raw);
     this.needle(raw);
     this.between(raw);
+    Marks.step(raw);
     const sk = !!(G.cine && G.cine.skip && G.cine.t > 0.8);
     if (sk !== this._sk) this.vis('skip', (this._sk = sk));
     const L = G.mode === 'play' && !G.cut && !p.dead;
     if (L !== this._l) {
       this._l = L;
       this.touchLive();
-    }
-  },
-  // a bar over each foe that has been hurt or is being watched, and under it the line that fills as its balance goes. G.marked() keeps each in its own place
-  foeBars(s) {
-    const M = G.mode === 'play' && !G.cut ? G.marked() : [];
-    for (let i = 0; i < this.fb.length; i++) {
-      const f = M[i],
-        e = this.fb[i];
-      let on = 0;
-      if (f) {
-        const q = G.headOf(f),
-          v = m4pt(R.cam.VP, [q[0], q[1] + 0.48, q[2]]);
-        if (v[3] > 0 && abs(v[0]) < 1.1) {
-          on = 1;
-          const at = `translate(${((v[0] * 0.5 + 0.5) * Stage.w - 38).toFixed(1)}px,${((0.5 - v[1] * 0.5) * Stage.h).toFixed(1)}px)`;
-          if (e._at !== at) e.style.transform = e._at = at; // only when it has moved a tenth of a pixel
-          const b = e.firstElementChild.children;
-          s(b[1], f.hp / f.maxHp);
-          s(b[0], f.ghost / f.maxHp);
-          s(e.lastElementChild, f.open > 0 ? 1 : f.stance / f.stanceMax);
-          const due = f.open > 0 || f.stanceMax - f.stance <= HC.H2.poise * G.player.mods.poise; // one heavy strike more will do it
-          if (e._due !== due) e.lastElementChild.classList.toggle('due', (e._due = due));
-        }
-      }
-      if (e._on !== on) e.classList.toggle('off', !(e._on = on));
     }
   },
 };

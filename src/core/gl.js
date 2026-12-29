@@ -390,9 +390,9 @@ class Target {
 }
 let _tri = null; // attribute-less fullscreen triangle
 const FSV = 'out vec2 uv;void main(){uv=vec2(gl_VertexID==1?2.:0.,gl_VertexID==2?2.:0.);gl_Position=vec4(uv*2.-1.,0.,1.);}';
+const noVao = () => _tri || (_tri = gl.createVertexArray()); // for what makes its corners itself
 const fsTri = () => {
-  if (!_tri) _tri = gl.createVertexArray();
-  gl.bindVertexArray(_tri);
+  gl.bindVertexArray(noVao());
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 };
 // ───────────────────────── mesh decoding (see baker/core.h writeMesh) ─────────────────────────
