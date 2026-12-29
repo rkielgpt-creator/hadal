@@ -1488,7 +1488,7 @@ class Chorister extends Walker {
   }
   lights(L) {
     const e = this.act.em * (1 - (this.disv || 0)),
-      c = this.act.emc;
+      c = this.act.emc || [1, 1, 1]; // (asked for its light before its first step: a foe out of sight begins at half rate, game/foes.js)
     L.push({ p: this.rig.attach(3, [0, 1.46, 0.26]), c: [0.2 * e * c[0], 0.72 * e * c[1], 0.7 * e * c[2]], r: 3.4, v: 0.5 });
   }
 }
