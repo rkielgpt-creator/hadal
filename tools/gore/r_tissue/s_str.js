@@ -1,0 +1,7 @@
+const f=await stage('hermit',0,30,{seed:5});stepFrame(60);G.put({p:[6,0,24],yaw:0});stepFrame(1);calmOf(f);stepFrame(60);f.update=()=>{};stepFrame(1);f.dormant=true;
+const sp=spot(f,{matter:['skin'],mesh:0,bones:[8],dir:[-.71,.12,-.71],face:.9});const w=cutAt(f,sp,{kind:'cut',size:1,dir:[.7,.12,-.7]});for(let i=0;i<110;i++){Tissue.eye=f.core().slice();stepFrame(1)}
+const s=Tissue.sites.find(s=>s.on);say('Sy',s.S[1].toFixed(2),'Ny',s.N[1].toFixed(2),'dn',s.S[1]>0?-1:1,'L',s.L);
+for(const u of [-.5,0,.5])say('u',u,'mid',(s.mid(u)*1e3).toFixed(1),'half',(s.half(u)*1e3).toFixed(1),'floorX',(s.floorX(u)*1e3).toFixed(1),'deep',(s.deep(u)*1e3).toFixed(1));
+for(const x of Tissue.items)if(x.on&&x.kind===1){const kd=TisBuf.b[x.v0*64+41];if(kd!==2)continue;const r=[];for(let i=0;i<x.n;i++){const d=[0,1,2].map(c=>x.p[i*3+c]-s.X[c]),X=vdot(d,s.S),Y=vdot(d,s.T),Z=vdot(d,s.N),u=Y/s.L,dp=s.skin(X,Y)-Z,D=s.deep(u),q=dp/D,cx=lerp(s.mid(u),s.floorX(u),clamp(q,0,1)),h=s.half(u)*(1-Math.pow(clamp(q,0,1),.85));
+ r.push([(X*1e3).toFixed(0),(Y*1e3).toFixed(0),'dp'+(dp*1e3).toFixed(0),'w'+((h-Math.abs(X-cx))*1e3).toFixed(1),'r'+(x.r[i]*1e3).toFixed(1)].join(','))}say('string cut',x.cut,'len',(x.l.reduce((a,b)=>a+b,0)*1e3).toFixed(0),r.join(' | '))}
+const v=TisBuf.ctl,row=s.row;say('site row st+2 station 7',[...v.slice((row+2)*64+28,(row+2)*64+32)].map(x=>x.toFixed(4)).join(' '),'lips st+1',[...v.slice((row+1)*64+28,(row+1)*64+32)].map(x=>x.toFixed(4)).join(' '));
