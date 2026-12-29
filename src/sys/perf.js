@@ -32,6 +32,8 @@ const Perf = {
     lights: false, // no lamps of their own
     scale: false, // the drawn picture keeps all its points, whatever the governor asks for (R.scale)
     last1: false, // the last step in two passes as it was: graded into a picture of its own, sharpened from there onto the screen
+    glow1: false, // the glow in two passes as it was: the quarter picture, then what is gathered from its mips, of the same picture
+    touch1: false, // the shade near bodies in a pass of its own, as it was, and not as a third output of the light in the water
     governor: false, // nothing gives way, nothing is tried, nothing is weighed: every point at every turn (sys/governor.js)
     weigh: false, // the card is not weighed: no pictures on end behind a page, none more while he stands (Governor.resting, weighs)
   },
