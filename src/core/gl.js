@@ -142,7 +142,7 @@ class Program {
         continue;
       }
       this.u[k] = { l, t, n: a.size, kind, slot: undefined, x: undefined, y: undefined, z: undefined, w: undefined, vec: false, count: 0, copy: null, at: -1 };
-      if ([gl.SAMPLER_2D, gl.SAMPLER_2D_ARRAY, gl.SAMPLER_2D_SHADOW, gl.SAMPLER_3D, gl.SAMPLER_CUBE].includes(a.type)) {
+      if ([gl.SAMPLER_2D, gl.SAMPLER_2D_ARRAY, gl.SAMPLER_2D_SHADOW, gl.SAMPLER_3D, gl.SAMPLER_CUBE, gl.INT_SAMPLER_2D].includes(a.type)) {
         const slot = Program.fixed[k] ?? unit++;
         gl.uniform1i(l, slot);
         this.u[k].slot = this.tex[k] = slot;

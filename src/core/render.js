@@ -5,24 +5,43 @@ const QUALITY = [
   { name: 'medium', px: 0.85e6, sh: 1024, shS: 2048, shR: 36, vd: 4, steps: 14, rs: 0.32, hq: false, det: 384, rip: 256, balls: 10, wet: 2, taa: 0.88, up: [0.62, 1], tris: 145e3 },
   { name: 'high', px: 2.1e6, sh: 2048, shS: 4096, shR: 44, vd: 4, steps: 22, rs: 0.5, hq: true, det: 512, rip: 256, balls: 16, wet: 4, taa: 0.92 },
 ];
-// for k bones that begin at o: into T from t on, what carries a point from where bone and all are now (B) to where they were (was), and what is now is remembered. Each is
-// three rows of four numbers. One that has been drawn together into a point (pinchBone) carries it along with that point
-const boneWays = (T, t, B, was, o, k) => {
-  for (const e = o + k * 12; o < e; o += 12, t += 12) {
-    const a0 = B[o], a1 = B[o + 1], a2 = B[o + 2], a3 = B[o + 3], b0 = B[o + 4], b1 = B[o + 5], b2 = B[o + 6], b3 = B[o + 7], c0 = B[o + 8], c1 = B[o + 9], c2 = B[o + 10], c3 = B[o + 11],
-      A = b1 * c2 - b2 * c1, E = b2 * c0 - b0 * c2, F = b0 * c1 - b1 * c0, d = a0 * A + a1 * E + a2 * F;
+// For k bones that begin at o: into T from t on, what carries a point from where bone and all are now (B) to where they were (was), and what is now is remembered. A turn (a quaternion)
+// and a shift, eight whole numbers of 16 bits, reckoned from the eye (E): in a picture nothing near it goes farther than four metres. One that has been drawn together into a point
+// (pinchBone) carries it along with that point
+const boneWays = (T, t, B, was, o, k, E) => {
+  const X = E[0], Y = E[1], Z = E[2];
+  for (const e = o + k * 12; o < e; o += 12, t += 8) {
+    const a0 = B[o], a1 = B[o + 1], a2 = B[o + 2], b0 = B[o + 4], b1 = B[o + 5], b2 = B[o + 6], c0 = B[o + 8], c1 = B[o + 9], c2 = B[o + 10],
+      x = X - B[o + 3], y = Y - B[o + 7], z = Z - B[o + 11], // from the bone to the eye, now
+      A = b1 * c2 - b2 * c1, F = b2 * c0 - b0 * c2, G = b0 * c1 - b1 * c0, d = a0 * A + a1 * F + a2 * G;
+    let qx = 0, qy = 0, qz = 0, qw = 1, sx = x, sy = y, sz = z;
     if (abs(d) > 1e-9) {
       const q = 1 / d,
-        i0 = A * q, i1 = (a2 * c1 - a1 * c2) * q, i2 = (a1 * b2 - a2 * b1) * q, i3 = E * q, i4 = (a0 * c2 - a2 * c0) * q, i5 = (a2 * b0 - a0 * b2) * q, i6 = F * q, i7 = (a1 * c0 - a0 * c1) * q, i8 = (a0 * b1 - a1 * b0) * q;
-      for (let r = 0; r < 12; r += 4) {
-        const w0 = was[o + r], w1 = was[o + r + 1], w2 = was[o + r + 2],
-          x = w0 * i0 + w1 * i3 + w2 * i6, y = w0 * i1 + w1 * i4 + w2 * i7, z = w0 * i2 + w1 * i5 + w2 * i8;
-        T[t + r] = x;
-        T[t + r + 1] = y;
-        T[t + r + 2] = z;
-        T[t + r + 3] = was[o + r + 3] - x * a3 - y * b3 - z * c3;
+        i0 = A * q, i1 = (a2 * c1 - a1 * c2) * q, i2 = (a1 * b2 - a2 * b1) * q, i3 = F * q, i4 = (a0 * c2 - a2 * c0) * q, i5 = (a2 * b0 - a0 * b2) * q, i6 = G * q, i7 = (a1 * c0 - a0 * c1) * q, i8 = (a0 * b1 - a1 * b0) * q,
+        u0 = was[o], u1 = was[o + 1], u2 = was[o + 2], v0 = was[o + 4], v1 = was[o + 5], v2 = was[o + 6], w0 = was[o + 8], w1 = was[o + 9], w2 = was[o + 10],
+        m0 = u0 * i0 + u1 * i3 + u2 * i6, m1 = u0 * i1 + u1 * i4 + u2 * i7, m2 = u0 * i2 + u1 * i5 + u2 * i8,
+        n0 = v0 * i0 + v1 * i3 + v2 * i6, n1 = v0 * i1 + v1 * i4 + v2 * i7, n2 = v0 * i2 + v1 * i5 + v2 * i8,
+        p0 = w0 * i0 + w1 * i3 + w2 * i6, p1 = w0 * i1 + w1 * i4 + w2 * i7, p2 = w0 * i2 + w1 * i5 + w2 * i8,
+        tr = 1 + m0 + n1 + p2;
+      // (half a turn between two pictures is no movement: it has been set somewhere else)
+      if (tr > 0.05) {
+        const s = 0.5 / sqrt(tr), l0 = (p1 - n2) * s, l1 = (m2 - p0) * s, l2 = (n0 - m1) * s, l3 = 0.25 / s, l = 1 / sqrt(l0 * l0 + l1 * l1 + l2 * l2 + l3 * l3);
+        qx = l0 * l;
+        qy = l1 * l;
+        qz = l2 * l;
+        qw = l3 * l;
+        sx = m0 * x + m1 * y + m2 * z;
+        sy = n0 * x + n1 * y + n2 * z;
+        sz = p0 * x + p1 * y + p2 * z;
       }
-    } else for (let r = 0; r < 12; r++) T[t + r] = r % 4 === 3 ? was[o + r] - B[o + r] : r === (r >> 2) * 5 ? 1 : 0;
+    }
+    T[t] = qx * 32767;
+    T[t + 1] = qy * 32767;
+    T[t + 2] = qz * 32767;
+    T[t + 3] = qw * 32767;
+    T[t + 4] = clamp((sx + was[o + 3] - X) * 8192, -32767, 32767);
+    T[t + 5] = clamp((sy + was[o + 7] - Y) * 8192, -32767, 32767);
+    T[t + 6] = clamp((sz + was[o + 11] - Z) * 8192, -32767, 32767);
     for (let r = 0; r < 12; r++) was[o + r] = B[o + r];
   }
 };
@@ -1160,10 +1179,10 @@ const R = {
     const B = this.bones,
       was = this.was || (this.was = new Float32Array(B.length)),
       seen = this.wasAt || (this.wasAt = new Int32Array(MAXROW).fill(-9)),
-      T = this.ways || (this.ways = new Float32Array(MAXB * 12 * TRACKED)),
+      T = this.ways || (this.ways = new Int16Array(MAXB * 8 * TRACKED)),
       near = this.nearL || (this.nearL = new Float32Array(TRACKED)),
       rows = this.nearR || (this.nearR = new Uint8Array(TRACKED));
-    if (!this.mvT) this.mvT = texture({ w: MAXB * 3, h: TRACKED, ifmt: gl.RGBA32F, filter: gl.NEAREST });
+    if (!this.mvT) this.mvT = texture({ w: MAXB * 2, h: TRACKED, ifmt: gl.RGBA16I, filter: gl.NEAREST });
     let n = 0,
       wide = 0;
     for (const a of this.actors) {
@@ -1185,13 +1204,15 @@ const R = {
       S[r] = seen[r] === this.frame - 1 ? s + 1 : 0;
       seen[r] = this.frame;
       if (S[r]) wide = max(wide, k);
-      boneWays(T, s * MAXB * 12, B, was, o, k);
+      boneWays(T, s * MAXB * 8, B, was, o, k, eye);
     }
+    const O = this.mvO || (this.mvO = [0, 0, 0]);
+    for (let i = 0; i < 3; i++) O[i] = eye[i];
     if (!wide) return;
     gl.activeTexture(gl.TEXTURE15);
     gl.bindTexture(gl.TEXTURE_2D, this.mvT.t);
-    gl.pixelStorei(gl.UNPACK_ROW_LENGTH, MAXB * 3);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, wide * 3, n, gl.RGBA, gl.FLOAT, T);
+    gl.pixelStorei(gl.UNPACK_ROW_LENGTH, MAXB * 2);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, wide * 2, n, gl.RGBA_INTEGER, gl.SHORT, T);
     gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
   },
   addUp(c, J) {
@@ -1214,7 +1235,8 @@ const R = {
       .set('uIVP', J.I)
       .set('uPVP', this._pVP || c.VP)
       .set('uMv', this.mvA)
-      .set('uMvT', this.mvT || this.white)
+      .set('uMvT', this.mvT || (this.mvT = texture({ w: MAXB * 2, h: TRACKED, ifmt: gl.RGBA16I, filter: gl.NEAREST })))
+      .set('uMvO', this.mvO || NIL4)
       .set('uJit', J.x, J.y)
       .set('uK', this.hisOk && !cut ? this.Q.taa : 0);
     fsTri();

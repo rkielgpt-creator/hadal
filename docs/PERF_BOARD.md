@@ -100,6 +100,7 @@ Asks that wait for the card, in 540 counted pictures of a fight: `fenceSync` 3 t
 - 23:37 Gauge: the fight bench (`?bench=fight`, `tests/fight_bench.mjs`), gates for blood, pieces, shadows, mirror, minds, cloth; the build mended (it stopped since perf.js leads the scripts).
 - 23:38 Rend: a cut is rehearsed as a creature comes near, not at the first blow; passes of a fight held at 16.5 / 22.
 - 23:44 Gauge: a chorister asked for its light before its first step broke the picture off in kelp and vents (a foe out of sight begins at half rate): guarded.
+- 00:26 Frost: where bones stood is kept as a turn and a shift in 16 bits, cloaks at 20 bytes a corner instead of 44, the same picture: KB sent, same seed, main and this: fight Shoal 334 → 256, Kelp 348 → 245, Parish 407 → 283, Vents 338 → 213; walk Shoal 199 → 132, open 154 → 112.
 - 23:55 Sinew: mends 39dbfbd: a creature that comes behind him has its first step at once and a colour of light from birth.
 - 23:55 to 00:10 Helm: in a fight the points give way first and far, the rate last; the card is weighed, and a third of each turn stays free.
 - 00:07 Chime: voices go through chains of nodes that are used again (160 made a second → 65); a region's echoes made in the dark (10 ms spikes in Chrome, 22 in WebKit, gone); peaks and overtones in the decoder's threads.
