@@ -372,11 +372,7 @@ async function BUDGET(o) {
     let calls = 0, asks = 0, sent = 0, touched = 0, passes = 0, moved = 0, dom = 0, fb = null, open = null;
     let this_ = {}, peak = [0, {}];
     const bound = {}, was = {}, F = { 16: [gl.RGBA32F], 8: [gl.RGBA16F], 1: [gl.R8], 2: [gl.R16F, gl.DEPTH_COMPONENT16, gl.RG8] }, bpp = f => { for (const k in F) if (F[k].includes(f)) return +k; return 4; };
-<<<<<<< HEAD
-    let pass = ''; const W = { 'calls by pass': {}, 'KB sent': {}, calls: {}, asks: {}, touched: {}, passes: {}, 'MB moved': {}, 'thousand pixels': {}, dom: {}, large: {} }, blame = (k, v, id) => o.who && (W[k][id] = (W[k][id] || 0) + v);
-=======
-    const W = { calls: {}, asks: {}, sent: {}, touched: {}, passes: {}, 'MB moved': {}, 'thousand pixels': {}, dom: {}, large: {} }, blame = (k, v, id) => o.who && (W[k][id] = (W[k][id] || 0) + v);
->>>>>>> main
+    let pass = ''; const W = { 'calls by pass': {}, calls: {}, asks: {}, sent: {}, touched: {}, passes: {}, 'MB moved': {}, 'thousand pixels': {}, dom: {}, large: {} }, blame = (k, v, id) => o.who && (W[k][id] = (W[k][id] || 0) + v);
     const line = () => (new Error().stack.split('\n').slice(3, 5).map(l => (/([\w$.]+) \(.*\/([\w.]+:\d+)/.exec(l) || /()\/([\w.]+:\d+)/.exec(l) || ['', '', l.trim()]).slice(1).join(' ')).join(' < '));
     const close = () => {
       if (!open || !open.drawn) return void (open = null);
@@ -408,19 +404,11 @@ async function BUDGET(o) {
         else if (k === 'clearBufferfv' && open && !open.drawn && !P.isEnabled.call(gl, gl.SCISSOR_TEST)) { if (a[0] === gl.COLOR) open.loadC = 0; else open.loadD = 0; }
         else if (k === 'invalidateFramebuffer' && open) { const dep = a[1].includes(gl.DEPTH_ATTACHMENT), col = a[1].some(x => x !== gl.DEPTH_ATTACHMENT); if (open.drawn) { if (dep) open.keepD = 0; if (col) open.keepC = 0; } else { if (dep) open.loadD = 0; if (col) open.loadC = 0; } }
         else if (k === 'bindBuffer') bound[a[0]] = a[1];
-<<<<<<< HEAD
-        else if (k === 'bufferData') { const b = typeof a[1] === 'number' ? a[1] : a[4] ? a[4] * a[1].BYTES_PER_ELEMENT : a[1] ? a[1].byteLength : 0; size.set(bound[a[0]], b); if (typeof a[1] !== 'number') { sent += b; touched += b; if (o.who) blame('KB sent', b / 1024, line()); } }
-        else if (k === 'bufferSubData') { const sb = a[4] ? a[4] * a[2].BYTES_PER_ELEMENT : a[2].byteLength; sent += sb; if (o.who) blame('KB sent', sb / 1024, line()); const b = size.get(bound[a[0]]) || 0; touched += b; blame('touched', b, line()); if (b > 1e6) blame('large', 1, (b / 1e6).toFixed(1) + ' MB ' + line()); }
-        else if (k === 'texSubImage2D' && a.length > 8) { const b = a[4] * a[5] * (a[7] === gl.FLOAT ? 4 : a[7] === gl.HALF_FLOAT ? 2 : 1) * (a[6] === gl.RGBA ? 4 : a[6] === gl.RG ? 2 : 1); sent += b; if (o.who) blame('KB sent', b / 1024, line()); touched += b; blame('touched', b, line()); }
-        else if (k === 'texSubImage3D') { const b = a[5] * a[6] * a[7] * (a[8] === gl.RGBA ? 4 : 1); sent += b; touched += b; }
-        else if (k === 'compressedTexSubImage3D' || k === 'compressedTexSubImage2D') { const b = a.find(x => ArrayBuffer.isView(x)).byteLength; sent += b; touched += b; }
-=======
         else if (k === 'bufferData') { const b = typeof a[1] === 'number' ? a[1] : a[4] ? a[4] * a[1].BYTES_PER_ELEMENT : a[1] ? a[1].byteLength : 0; size.set(bound[a[0]], b); if (typeof a[1] !== 'number') { sent += b; touched += b; blame('sent', b, line()); } }
         else if (k === 'bufferSubData') { const w = a[4] ? a[4] * a[2].BYTES_PER_ELEMENT : a[2].byteLength; sent += w; blame('sent', w, line()); const b = size.get(bound[a[0]]) || 0; touched += b; blame('touched', b, line()); if (b > 1e6) blame('large', 1, (b / 1e6).toFixed(1) + ' MB ' + line()); }
-        else if (k === 'texSubImage2D' && a.length > 8) { const b = a[4] * a[5] * (a[7] === gl.FLOAT ? 4 : a[7] === gl.HALF_FLOAT ? 2 : 1) * (a[6] === gl.RGBA ? 4 : a[6] === gl.RG ? 2 : 1); sent += b; touched += b; blame('sent', b, line()); blame('touched', b, line()); }
+        else if (k === 'texSubImage2D' && a.length > 8) { const b = a[4] * a[5] * (a[7] === gl.FLOAT ? 4 : a[7] === gl.HALF_FLOAT || a[7] === gl.SHORT ? 2 : 1) * (a[6] === gl.RGBA || a[6] === gl.RGBA_INTEGER ? 4 : a[6] === gl.RG ? 2 : 1); sent += b; touched += b; blame('sent', b, line()); blame('touched', b, line()); }
         else if (k === 'texSubImage3D') { const b = a[5] * a[6] * a[7] * (a[8] === gl.RGBA ? 4 : 1); sent += b; touched += b; blame('sent', b, line()); }
         else if (k === 'compressedTexSubImage3D' || k === 'compressedTexSubImage2D') { const b = a.find(x => ArrayBuffer.isView(x)).byteLength; sent += b; touched += b; blame('sent', b, line()); }
->>>>>>> main
         return was[k] ? was[k].apply(gl, a) : d.value.apply(gl, a);
       };
     }
@@ -486,11 +474,8 @@ async function BUDGET(o) {
       calls = asks = sent = touched = passes = moved = dom = 0;
     }
     mo.disconnect();
-<<<<<<< HEAD
     if (un) un();
-=======
     for (const f of undo.reverse()) f();
->>>>>>> main
     M.draw = md; M.squares = ms; R.tally = rt;
     if (many) caps.multi.multiDrawElementsWEBGL = many;
     if (manyI) caps.multi.multiDrawElementsInstancedWEBGL = manyI;
