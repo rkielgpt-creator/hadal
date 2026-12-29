@@ -526,7 +526,8 @@ const Undergrowth = {
         V.head[b] = m++;
       }
     }
-    // so much of it that it keeps to its triangles
+    // so much of it that it keeps to its triangles; on a phone to fewer where the whole picture has too many (R.spare)
+    const most = this.most[q] * (q < 2 ? clamp(R.thrift + 0.15, 0.55, 1) : 1);
     this.want = 1;
     for (let k = 0; k < 4; k++) {
       let t = 0;
@@ -535,8 +536,8 @@ const Undergrowth = {
           o = V.cell[i];
         t += Math.ceil(s.cells[o * 5 + 4] * min(1, V.share[i] * this.want)) * (s.lod[o] === 1 ? 96 : 24);
       }
-      if (t <= this.most[q]) break;
-      this.want *= max(0.4, (this.most[q] / t) * 0.98);
+      if (t <= most) break;
+      this.want *= max(0.4, (most / t) * 0.98);
     }
     if (this.fresh) this.thin = this.want;
     this.fresh = false;

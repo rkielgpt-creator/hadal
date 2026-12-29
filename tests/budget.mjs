@@ -419,7 +419,8 @@ async function BUDGET(o) {
       // whatever draws without a Mesh counts its own (undergrowth, fish, skin with wounds in it): those go by the line that says so
       Object.defineProperty(Mesh, 'tris', { get: () => T, set: v => { if (v > T && pass && !by) own(v - T, line()); T = v; } });
       R.tally = function (k, f) { const was = pass; pass = k; rt.call(this, k, f); pass = was; };
-      M.draw = function (v, n, l) { const t = T; by++; md.call(this, v, n, l); by--; own(T - t, (names.get(this) || (this.patch ? 'ground' : 'other')) + ['', ' coarse', ' middle', ' far', ' farthest'][l ? this.has(l) : 0]); };
+      W['draws in the main view, by mesh'] = {};
+      M.draw = function (v, n, l) { const t = T; by++; md.call(this, v, n, l); by--; if (pass === 'main') blame('draws in the main view, by mesh', 1, names.get(this) || (this.patch ? 'ground' : 'other')); own(T - t, (names.get(this) || (this.patch ? 'ground' : 'other')) + ['', ' coarse', ' middle', ' far', ' farthest'][l ? this.has(l) : 0]); };
       M.squares = function (...a) { const t = T; by++; ms.apply(this, a); by--; own(T - t, 'ground, in squares'); };
     }
     for (let i = 0; i < Math.min(N, 300); i++) {
