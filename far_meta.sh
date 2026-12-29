@@ -1,0 +1,7 @@
+SEAT=prism
+ID=prism-523734998-22945
+LIMIT=8
+APT=''
+GET=''
+TMPS=''
+PY=
