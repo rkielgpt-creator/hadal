@@ -1,0 +1,2 @@
+const f=await stage('hermit',0,30,{seed:5});stepFrame(30);const r=[];for(const k in f){const v=f[k];if(Array.isArray(v)&&v.length<=4&&typeof v[0]==='number')r.push(k+':'+v.map(x=>+x.toFixed(2)));else if(typeof v==='number')r.push(k+'='+(+v.toFixed(2)))}say(r.join(' ').slice(0,1500));say(Object.keys(f).filter(k=>f[k]&&typeof f[k]==='object'&&!Array.isArray(f[k])).join(' ').slice(0,900));
+const b=f.body||f.act||f.k;say(b?Object.keys(b).join(' ').slice(0,600):'none');
