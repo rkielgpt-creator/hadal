@@ -3,7 +3,8 @@
 // that list many times over with one part left out at a time: what is missing from the clock is what the part costs. Then it swims for a few seconds as in
 // play and counts the late pictures. Nothing here runs in the game itself, and no descent is touched. docs/PERF.md explains the lines it writes.
 const Probe = {
-  on: /[?&]probe\b/.test(location.search),
+  on: /[?&](probe\b|bench=)/.test(location.search),
+  bench: (/[?&]bench=(\w+)/.exec(location.search) || [])[1] || '', // the other test, for us: a fight with each part left out in turn (sys/probe_bench.js)
   // the parts of the main shader that uCut leaves out (FS_MAIN, PART)
   PARTS: { shade: 1, caustic: 2, relief: 4, lamps: 8, fill: 16, flat: 64 },
   t: { page: performance.now() },
@@ -24,7 +25,7 @@ const Probe = {
       size = this.size,
       F = { [g.RGBA32F]: 16, [g.RGBA16F]: 8, [g.R16F]: 2, [g.RG16F]: 4, [g.R8]: 1, [g.RG8]: 2, [g.DEPTH_COMPONENT16]: 2, [g.R32F]: 4, [0x93b0]: 1 },
       bound = {},
-      own = (k, f) => (g[k] = f),
+      own = (k, f) => (Many.door(k)[k] = f), // behind the guards of core/many.js
       put = (o, kind, n) => {
         const was = size.get(o);
         if (was) M[was[0]] -= was[1];
@@ -61,7 +62,7 @@ const Probe = {
     own('disable', c => (c === g.BLEND && (blend = 0), P.disable.call(g, c)));
     own('bindFramebuffer', (t, f) => ((fb = f), P.bindFramebuffer.call(g, t, f)));
     const many = caps.multi && caps.multi.multiDrawElementsWEBGL;
-    this.flushed = Object.fromEntries(this.DRAWS.map(k => [k, g[k]])); // the draws as initGL has made them: they send the uniforms first
+    this.flushed = Object.fromEntries(this.DRAWS.map(k => [k, Many.door(k)[k]])); // the draws as initGL has made them: they send the uniforms first
     [...this.DRAWS, ...(many ? ['many'] : [])].forEach(k =>
       own(k, (...a) => {
         const p = Program.cur,
@@ -86,8 +87,9 @@ const Probe = {
   // from here on nothing stands between the game and the card
   unhook() {
     const flushed = this.flushed;
-    for (const k of ['enable', 'disable', 'bindFramebuffer', 'many']) delete gl[k];
-    for (const k of this.DRAWS) gl[k] = flushed[k];
+    delete gl.many;
+    for (const k of ['enable', 'disable', 'bindFramebuffer']) Many.door(k)[k] = WebGL2RenderingContext.prototype[k];
+    for (const k of this.DRAWS) Many.door(k)[k] = flushed[k];
     if (caps.multi) delete caps.multi.multiDrawElementsWEBGL;
   },
   // which pass draws into this framebuffer
@@ -121,9 +123,10 @@ const Probe = {
     for (const k of Object.getOwnPropertyNames(P)) {
       const d = Object.getOwnPropertyDescriptor(P, k);
       if (typeof d.value !== 'function' || /^(get|is|check|create|delete|read|finish|flush|fence|client|wait|constructor|make|begin|end|texStorage|renderbufferStorage)/.test(k)) continue;
-      const was = Object.hasOwn(g, k) ? g[k] : null;
-      names.push([k, was]);
-      g[k] = (...a) => {
+      const at = Many.door(k),
+        was = Object.hasOwn(at, k) ? at[k] : null;
+      names.push([k, was, at]);
+      at[k] = (...a) => {
         if (k === 'bindFramebuffer' && a[0] !== g.READ_FRAMEBUFFER) (fb = a[1]), (late = false);
         if (this.DRAWS.includes(k)) Program.flush(); // so that it is noted before the draw that it is for
         const kept = a.map(v => (ArrayBuffer.isView(v) || Array.isArray(v) ? v.slice() : v)),
@@ -135,20 +138,28 @@ const Probe = {
           late = true;
         }
         L.push({ k, f: d.value, a: kept, pass, drawn, prog, kind: drawn && pass === 'main' ? this.kind(prog) : '' });
-        return was && !drawn ? was(...a) : d.value.apply(g, a);
+        return was && !drawn ? was.apply(g, a) : d.value.apply(g, a);
       };
     }
     // the two calls that belong to an extension and not to the context
     const x = caps.dbi,
       mask = x && x.colorMaskiOES,
       y = caps.multi,
-      many = y && y.multiDrawElementsWEBGL;
+      many = y && y.multiDrawElementsWEBGL,
+      manyI = y && y.multiDrawElementsInstancedWEBGL;
     if (y)
       y.multiDrawElementsWEBGL = (...a) => {
         const pass = this.passOf(fb),
           prog = Program.cur ? Program.cur.name : '?';
         L.push({ k: 'multiDraw', f: { apply: (_, b) => many.apply(y, b) }, a: a.map(v => (ArrayBuffer.isView(v) ? v.slice() : v)), pass, drawn: true, prog, kind: pass === 'main' ? this.kind(prog) : '' });
         return many.apply(y, a);
+      };
+    if (manyI)
+      y.multiDrawElementsInstancedWEBGL = (...a) => {
+        const pass = this.passOf(fb),
+          prog = Program.cur ? Program.cur.name : '?';
+        L.push({ k: 'multiDraw', f: { apply: (_, b) => manyI.apply(y, b) }, a: a.map(v => (ArrayBuffer.isView(v) ? v.slice() : v)), pass, drawn: true, prog, kind: pass === 'main' ? this.kind(prog) : '' });
+        return manyI.apply(y, a);
       };
     if (x)
       x.colorMaskiOES = (...a) => {
@@ -158,9 +169,10 @@ const Probe = {
     try {
       draw();
     } finally {
-      for (const [k, was] of names) was ? (g[k] = was) : delete g[k];
-      if (x) delete x.colorMaskiOES;
-      if (y) delete y.multiDrawElementsWEBGL;
+      for (const [k, was, at] of names) was ? (at[k] = was) : delete at[k];
+      // (put back as they were, not taken away: the bench keeps a watch of its own on all three)
+      if (x) x.colorMaskiOES = mask;
+      if (y) (y.multiDrawElementsWEBGL = many), manyI && (y.multiDrawElementsInstancedWEBGL = manyI);
     }
     return L;
   },
@@ -264,13 +276,21 @@ const Probe = {
     await this.settle();
   },
   // the hands of a player who strikes, rolls and looks about, the same in every test
-  hands(run) {
-    let n = 0;
+  hands(run, clock) {
+    let n = 0,
+      was = 0;
     Input.read = () => {
-      n++;
+      n = clock ? floor(G.time * 60) : n + 1;
       return { mag: run ? 1 : 0, yaw: G.cam.yaw + 0.4 * sin(n * 0.013), run, heavyHeld: false, atkHeld: false, castHeld: false, cx: 0, cy: 0, cxr: 0 };
     };
-    Input.take = () => (!run && n % 34 === 0 ? ['atk'] : run && n % 170 === 0 ? ['roll'] : []);
+    // by the clock (the fight test): a blow every 34 sixtieths whatever the pictures do, every fourth a heavy one, now and then a roll
+    Input.take = () => {
+      if (!clock) return !run && n % 34 === 0 ? ['atk'] : run && n % 170 === 0 ? ['roll'] : [];
+      const k = floor(n / 34),
+        go = k !== was;
+      was = k;
+      return !go ? [] : k % 9 === 8 ? ['roll'] : [k % 4 === 3 ? 'heavy' : 'atk'];
+    };
   },
   async view(name, all) {
     this.say(name);
@@ -463,12 +483,17 @@ const Probe = {
     }
     return [js, snd, seen.size];
   },
-  async run() {
-    const T = this.t,
-      L = this.line,
-      s = (a, b) => ((T[b] - T[a]) / 1000).toFixed(1),
-      mb = n => (n / 1048576).toFixed(0);
-    // the screen's own beat, with nothing to do
+  // the same throws in every test
+  dice(seed) {
+    Math.random = () => {
+      let q = (seed = (seed + 0x6d2b79f5) | 0);
+      q = Math.imul(q ^ (q >>> 15), q | 1);
+      q ^= q + Math.imul(q ^ (q >>> 7), q | 61);
+      return ((q ^ (q >>> 14)) >>> 0) / 4294967296;
+    };
+  },
+  // who and what this is, and the screen's own beat with nothing to do
+  async head(title) {
     const g = await new Promise(r => {
       const a = [];
       let p = 0;
@@ -484,11 +509,18 @@ const Probe = {
       os = (/(?:iPhone )?OS ([\d_]+)|Android [\d.]+|Mac OS X [\d_]+|Linux|Windows/.exec(ua) || ['?'])[0].replace(/_/g, '.'),
       v = (/Version\/([\d.]+)|(?:Chrome|CriOS|FxiOS)\/([\d.]+)/.exec(ua) || ['?'])[0],
       x = gl.getExtension('WEBGL_debug_renderer_info');
-    L.push(
-      `HADAL phone test · ${document.querySelector('base') ? (document.querySelector('base').getAttribute('href') || '').replace(/^v\/|\/$/g, '') : 'dev'} · ${new Date().toISOString().slice(0, 16)}`,
-      `${os}, ${v}, ${x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)}, ${navigator.hardwareConcurrency || '?'} cores`,
+    this.line.push(
+      `${title} · ${document.querySelector('base') ? (document.querySelector('base').getAttribute('href') || '').replace(/^v\/|\/$/g, '') : 'dev'} · ${new Date().toISOString().slice(0, 16)}`,
+      `${os}, ${v}, ${x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)}, ${navigator.hardwareConcurrency || '?'} cores, ${matchMedia('(display-mode: standalone)').matches ? 'on the Home Screen' : 'in the browser'}`,
       `screen ${screen.width}x${screen.height} x${devicePixelRatio}, ${(1000 / this.beat).toFixed(0)} Hz (gap ${g[2].toFixed(1)} to ${g[37].toFixed(1)}); level of detail ${R.q}; canvas ${App.cv.width}x${App.cv.height}; ${['float', 'half', 'dbi', 'par', 'aniso'].filter(k => caps[k]).join(' ')}${gl.getExtension('EXT_disjoint_timer_query_webgl2') ? ' timer' : ''}${gl.getExtension('WEBGL_multi_draw') ? ' multi' : ''}${gl.getExtension('WEBGL_compressed_texture_astc') ? ' astc' : ''}`,
     );
+  },
+  async run() {
+    const T = this.t,
+      L = this.line,
+      s = (a, b) => ((T[b] - T[a]) / 1000).toFixed(1),
+      mb = n => (n / 1048576).toFixed(0);
+    await this.head('HADAL phone test');
     const F = Object.entries(this.first).sort((a, b) => b[1][0] - a[1][0]),
       ft = F.reduce((q, f) => q + f[1][0], 0);
     L.push(`start: programs ${s('gl', 'made')} s, files and models by ${s('page', 'here')} s, the sea stood at ${s('page', 'title')} s`);
@@ -499,13 +531,7 @@ const Probe = {
     await Save.ready;
     Save.cups = [];
     Save.slots = [null, null, null];
-    let seed = 351;
-    Math.random = () => {
-      let q = (seed = (seed + 0x6d2b79f5) | 0);
-      q = Math.imul(q ^ (q >>> 15), q | 1);
-      q ^= q + Math.imul(q ^ (q >>> 7), q | 61);
-      return ((q ^ (q >>> 14)) >>> 0) / 4294967296;
-    };
+    this.dice(351);
     L.push(`the title at full speed ${App.ms ? App.ms.toFixed(1) : '?'} ms a picture: ${round((App.hz || 60) / App.every)} a second, step ${App.lv} (${Governor.why || 'the whole picture'})`);
     App.paused = true;
     App.qmode = App.q;
@@ -557,7 +583,7 @@ const Probe = {
     this.say('Looking at the screen');
     let bad = '';
     try {
-      await this.run();
+      await (this.bench ? this.fight() : this.run());
     } catch (e) {
       bad = `stopped: ${e.message || e}\n${(e.stack || '').split('\n').slice(0, 4).join('\n')}`;
       console.error(e.stack || e);
@@ -565,7 +591,8 @@ const Probe = {
     if (bad) this.line.push('', bad);
     const text = (this.text = this.line.join('\n'));
     try {
-      localStorage.setItem('hadal.probe', text);
+      localStorage.setItem(this.bench ? 'hadal.bench' : 'hadal.probe', text);
+      if (this.bench) this.post(text);
     } catch (e) {}
     el.innerHTML = `<h2>${LET('Done')}</h2><button class="big" id="copy">Copy</button><p role="status">Tap Copy, then paste it into the chat.</p><textarea readonly spellcheck="false"></textarea><button class="alt" id="home">Back to the game</button>`;
     const area = el.querySelector('textarea'),
