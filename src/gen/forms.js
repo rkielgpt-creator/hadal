@@ -423,11 +423,12 @@ class Form {
       this.ops = base.concat(this.ways);
       W.renew();
     };
-    for (const l of this.links) if (l.kind === 'bridge') this.span(l, W), lay(l);
+    for (const l of this.links) if (l.kind === 'bridge') this.span(l, W), lay(l), yield;
     const air = this.links.filter(l => l.kind === 'air');
     for (const l of air) {
+      yield; // each takes ten milliseconds or more: no picture shall have to wait for several
       const n = this.decks.length;
-      this.hang(l, W);
+      yield* this.hanging(l, W);
       l.ok = this.decks.length > n || l.parts.length > 0;
       lay(l);
     }
@@ -457,7 +458,8 @@ class Form {
     this.ways = laid.filter(l => this.links.includes(l)).flatMap(l => this.pave(l));
     this.ops = base.concat(this.ways);
     W.renew();
-    if (this.def.after) this.def.after(this, W);
+    yield;
+    if (this.def.after) this.def.after(this, W), yield;
     for (const p of this.places) if (p.r && !p.lost && !p.lift && this.links.some(l => l.parts.some(P => P.some(q => hypot(q[0] - p.x, q[1] - p.z) < (l.a === p || l.b === p ? p.r - 1 : p.r + l.w * 0.7) && abs(q[2] - p.y) > 0.7)))) {
       if (!p.fixed && p.hold === undefined) p.lost = true;
       else if (this.fresh) throw new Error('form: a road runs over a place that has to be there');
@@ -467,6 +469,7 @@ class Form {
     if (this.fresh && this.links.some(l => l.main && l.slope > 0.62)) throw new Error('form: a way down of the main road is too steep');
     yield;
     this.giants = this.tall(W);
+    yield;
     this.watch = this.watcher(W);
   }
   // its stretches as something that shapes the land
@@ -491,12 +494,14 @@ class Form {
       const P = l.as ? this.drawn(l, A, B) : yield* this.course(l, W, A, B, T, shy);
       yield;
       const on = P.map((p, i) => (P.at[i] > 3 && P.at[i] < P.len - 3 ? W.road(p[0], p[1]) : NaN)), i = on.findIndex(y => y === y), parts = [];
+      yield;
       if (i < 0) parts.push(Form.profile(P, A[2], B[2], T, W, f0, f1));
       else {
         let j = P.length - 1;
         while (!(on[j] === on[j])) j--;
         parts.push(Form.profile(P.slice(0, i + 1), A[2], on[i], T, W, f0), Form.profile(P.slice(j), on[j], B[2], T, W, 2, f1));
       }
+      yield;
       const m = max(...parts.map(q => (!l.mend && Form.knot(q, l.w) ? max(1.1, q.slope) : q.slope)));
       if (!best || m < best.m - 0.03) best = { m, parts, len: P.len };
       if (m <= T * 1.1) break;
@@ -782,6 +787,9 @@ class Form {
   // To or from a floor that stands on legs. From floor to floor a gangway, with steps where it climbs; down to the ground a stair wherever there is room for one,
   // straight out, along the edge or round it, and a ladder where there is none. What is left of the way over the ground is a road like any other
   hang(l, W) {
+    for (const _ of this.hanging(l, W));
+  }
+  *hanging(l, W) {
     const up = l.a.lift && (!l.b.lift || l.a.y >= l.b.y) ? l.a : l.b, lo = up === l.a ? l.b : l.a, h = up === l.a ? l.ha : wrapA(l.hb + PI), k = up === l.a ? wrapA(l.hb + PI) : l.ha;
     l.parts = [];
     l.climbs = [];
@@ -822,6 +830,7 @@ class Form {
       for (const o of [-1, 1]) if (W.land(q[0] + q[3] * o, q[1] + q[4] * o) > q[2] - (q[5] ? 0.35 : 2.4) && !q[5]) return false;
       return !this.places.some(p => p.r && p !== up && p !== lo && hypot(p.x - q[0], p.z - q[1]) < p.r + 1.6 && abs(p.y - q[2]) < 4.4) && !this.decks.some(d => d.o.t === 'strip' && d.o.p.some((a, i) => i && segD(q[0], q[1], d.o.p[i - 1][0], d.o.p[i - 1][1], a[0], a[1]) < a[3] + (d.own === up ? w + 0.1 : 1.6) && abs(a[2] - q[2]) < 3.4)); // nor do two stairs of one table run through each other
     });
+    yield;
     let best = null;
     for (const t of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3, 3.1]) for (const turn of [0, 1, -1]) {
       const a = h + t, ex = up.x + sin(a) * (up.r + 0.35), ez = up.z + cos(a) * (up.r + 0.35), b = turn ? a + (turn * PI) / 2 : a, u = sin(b), v = cos(b), off = turn ? [sin(a) * (w + 0.75), cos(a) * (w + 0.75)] : [0, 0], at = s => [ex + off[0] + u * s, ez + off[1] + v * s];
@@ -861,7 +870,8 @@ class Form {
     if (hypot(l.foot[0] - E[0], l.foot[1] - E[1]) > 1.5) {
       r.ha = atan2(E[0] - l.foot[0], E[1] - l.foot[1]);
       r.hb = lo.port ? wrapA(lo.yaw + PI) : lo.r ? wrapA(k + PI) : r.ha;
-      this.trace(r, W);
+      yield;
+      yield* this.tracing(r, W);
       l.parts = r.slope < 0.75 ? r.parts : [];
     }
     l.pts = l.parts.length ? l.parts.flat() : [l.foot, E];

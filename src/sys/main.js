@@ -169,6 +169,7 @@ const App = {
     const all = this.need(id),
       quick = Work.ms;
     World.leave();
+    if (Snd.ix && Snd.ctx) Snd.echoes(id); // how its rooms answer
     Assets.only(all);
     Work.ms = 30;
     const slow = setTimeout(() => this.word('Lowering the line'), 1500);
@@ -376,28 +377,38 @@ const App = {
     const alike = a[21] < a[2] * 1.25,
       first = !this.ri;
     a.length = 0;
-    if (first && r > 1 / 46) this.believe(1 / 60); // until it has been heard by itself
+    if (first && r > 1 / 46) this.believe(1 / 60), (this.assumed = true); // until it has been heard by itself
     if (this.ri && r > this.ri * 1.3) {
-      if (first || (alike && ++this.slack > 3)) this.doubt(t);
+      if (first) this.doubt(t, 0);
+      else if (alike && ++this.slack > 3) this.doubt(t, 2000);
       else if (!alike) this.slack = 0;
       return;
     }
     this.slack = 0;
     if (r < 0.036) this.believe(r);
     // a screen that was slow a while ago (a phone saving its battery, or itself from heat) need not be so any more
-    if (this.hz < 46) this.doubt(t);
+    if (this.hz < 46) this.doubt(t, 3e4);
   },
-  // is it the screen or the card? It is asked in a quiet moment, after half a minute again, and then ever less often; never in a fight, where a blink is a stutter
-  doubt(t) {
+  // is it the screen or the card? It is asked in a quiet moment, after half a minute again, and then ever less often; never in a fight, where a blink is a stutter,
+  // and rather while he stands and the eye stands, where it is not seen: for that it waits (two seconds; half a minute where nothing presses; not at all at the start)
+  doubtful: 0,
+  doubt(t, wait) {
     if (t - this.doubtT < min(24e4, 3e4 * 2 ** (this.doubts - 1)) || G.combat || Governor.fight) return;
+    if (Governor.quiet === false && t - (this.doubtful || (this.doubtful = t)) < wait) return;
+    this.doubtful = 0;
     if (t - this.doubtT > 6e5) this.doubts = 0;
     this.doubts++;
     this.doubtT = t;
     this.slack = 0;
     this.hush = 9;
   },
+  // the screen itself may have become slower, and it is about to be asked: until then pictures that come late say nothing about the card (Governor.judge)
+  unsure(t) {
+    return this.slack > 0 && !G.combat && t - this.doubtT >= min(24e4, 3e4 * 2 ** (this.doubts - 1));
+  },
   believe(r) {
-    const was = this.hz;
+    const was = this.assumed ? 0 : this.hz; // (sixty that were only taken for granted have not become slower)
+    this.assumed = false;
     this.ri = this.ri && abs(r - this.ri) < this.ri * 0.08 ? this.ri + (r - this.ri) * 0.3 : r;
     this.hz = 1 / this.ri;
     if (was > 46 && this.hz < 46) Governor.slowed();
@@ -475,7 +486,7 @@ const App = {
     this.last = t;
     if (this.paused) {
       this.meterFrames = this.meterTime = 0;
-      return;
+      return void Governor.resting(); // the sea stands still behind a page: a moment to find out what the card can do
     }
     const worked = this.worked;
     this.undrawn = 0;
@@ -516,6 +527,7 @@ const App = {
     return 0;
   },
   frame(dt) {
+    dt = max(dt, 1e-4); // two turns of the screen can carry the same time: speeds are ways divided by it, and one 0 / 0 ends up in the camera and turns the picture black for good
     try {
       Mesh.tris = 0;
       Purse.open((this.t0 = performance.now()));
@@ -529,6 +541,7 @@ const App = {
       const asked = Governor.begin();
       Perf.mark('draw');
       R.render(G.focus || G.player.pos);
+      for (let i = Governor.extra(); i > 0; i--) R.render(G.focus || G.player.pos); // (he stands still, and the card is being weighed)
       if (Warm.left && Warm.left.length && !window.MANUAL) Warm.step(0);
       if (asked) Governor.end(asked);
       Purse.draw += (min(6, performance.now() - moved) - Purse.draw) * 0.05;
