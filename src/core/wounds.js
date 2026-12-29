@@ -67,7 +67,7 @@ const GoreTable = {
   lo: 0,
   hi: GORE_H, // lines changed since the last upload lie between these two
   new_: new Uint8Array(GORE_H).fill(1), // and these are they
-  next: GORE_LINES + 1,
+  next: GORE_LINES + 2, // (the line before it: the cuts, Section.tell)
   used: new Uint8Array(GORE_LINES),
   rows: {},
   tex: null,
@@ -937,17 +937,9 @@ class Hide {
     this.mesh.draw(lod && this.mesh.k2 ? this.vao2 : this.vao, n, lod);
     if (!lod && this.extra && this.extra.length) this.open_();
   }
-  // what stands open on it (wounds_gash.js) and what is left where something came off, each a small mesh of its own
+  // what stands open on it (wounds_gash.js) and what is left where something came off, all of it one mesh (Gash.pack)
   open_() {
-    let wet = -1;
-    const as = w => {
-      if (w === wet) return;
-      if (wet < 0) gl.vertexAttrib4f(10, 0, 0, 0, 0);
-      gl.vertexAttrib4f(11, 0.24 * w, 0.12 * w, 0, 0);
-      wet = w;
-    };
-    for (const x of this.extra) if (!x.gash) (as(x.wet), x.mesh.draw());
-    if (this.pack) (as(0), this.pack.draw());
+    if (this.pack) this.pack.draw();
   }
   free() {
     GoreTable.free(this.line);
@@ -956,7 +948,8 @@ class Hide {
     if (!this.dm) return;
     for (const v of [this.vao, this.vao2, this.cut, this.cut2]) if (v) gl.deleteVertexArray(v);
     for (const b of [this.vb, this.cutB, this.cutB2]) if (b) gl.deleteBuffer(b);
-    for (const x of this.extra || []) if (x.mesh) x.mesh.free();
+    for (const x of this.extra || []) Gash.lose(x);
+    this.extra = null;
     if (this.pack) this.pack.free();
     this.pack = null;
     this.dm = null;
@@ -2114,8 +2107,15 @@ const Cuts = {
     const j = this.q[0];
     if (!j) return;
     j.n++;
-    while ((!this.piece() || this.q.length) && Purse.left() > (j.n > 6 || this.q.length > 1 ? -2 : 1));
+    // The picture of a hit has enough to do: the first step comes in the next. Then a millisecond in each, a little more when much is waiting: twenty steps of half a tenth to half a
+    // millisecond, so a limb is off within a fifth of a second even so (the blow stops everything for half of that)
+    if (Wounds.hitT === G.time && j.n < 3) return;
+    const t = performance.now(),
+      most = this.q.length > 3 ? 1.6 : 1;
+    while ((!this.piece() || this.q.length) && performance.now() - t < most && (j.n > 6 || Purse.left() > 0));
+    this.spent = performance.now() - t;
   },
+  spent: 0, // in this picture. What grows out of wounds waits for the next one if this has had its share (Tissue.tend)
   // somebody needs the tools, or the body is about to go: all that is under way at once
   finish() {
     while (this.q.length) this.piece();
@@ -2598,6 +2598,7 @@ const Wounds = {
     }
     const was = this.now;
     this.now = f;
+    this.hitT = G.time;
     this.told = !!best;
     const r = say();
     this.now = was;
@@ -4012,6 +4013,7 @@ const Gore = {
       }
     }
     Soon.step();
+    Cuts.spent = 0;
     Cuts.step();
     Wounds.update(dt);
     Passing.step(dt);
@@ -4062,6 +4064,7 @@ const Gore = {
   },
   // the ground shaders ask for the marks on it
   ground(p) {
+    if (p.u.uSec) p.set('uSec', Section.all || R.noPic);
     if (p.u.uStR) p.set('uStC', Stains.col).set('uStW', Stains.wet).set('uStR', Stains.c[0], Stains.c[1], STAIN_M, Stains.on ? 1 : 0);
   },
 };
