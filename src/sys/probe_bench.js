@@ -47,11 +47,14 @@ Object.assign(Probe, {
     ['sound', 'sound', 'sound', 'quiet'],
     ['page', 'the page above the picture', 'page', 'bare'],
     ['minds', 'minds', 'minds'],
-    ['history', 'history (the adding up of pictures)', '', 'plain'],
+    ['poses', 'poses', 'poses'],
+    ['history', 'history (the adding up of pictures; the last step is two passes then)', '', 'plain'],
+    ['last1', 'the last step in two passes, as it was', 'last1'],
     ['foes', 'two foes of five', '', 'fewer'],
     ['points', 'half the points', '', 'points'],
     ['all', 'everything on'],
   ],
+  WITH: /^(foes|points|last1)$/, // bouts that put something in its place instead of leaving it out
   slow: [], // [ms, script of that picture, its cause, in which bout]
   decodes: 0,
   // ───── what brings a part about that no switch does
@@ -86,6 +89,7 @@ Object.assign(Probe, {
     if (!v) this.gone = null;
   },
   points(v) {
+    if (R.scale) return void R.scale(v ? 0.5 : 1); // (into a corner of the same targets: nothing is made anew)
     R.scaleMul = v ? 0.5 : 1;
     App.resize(true);
   },
@@ -388,7 +392,7 @@ Object.assign(Probe, {
     }
     C.was = {};
     C.open = null;
-    C.calls = C.asks = C.passes = C.moved = C.points = C.draws = C.dom = 0;
+    C.calls = C.asks = C.passes = C.moved = C.points = C.draws = C.dom = C.view = 0;
     // a pass is over: what a tile renderer had to load for it and has to store after it
     C.close = () => {
       const o = C.open;
@@ -403,7 +407,7 @@ Object.assign(Probe, {
         C.moved += m[a][0] * m[a][1] * m[a][2] * ((dep ? o.keepD : o.keepC) + (dep ? o.loadD : o.loadC));
         px = max(px, m[a][0] * m[a][1]);
       }
-      C.points += px;
+      C.points += o.px ? min(px, o.px) : px; // (the part of the target that was drawn into: its viewport)
     };
     for (const k of Object.getOwnPropertyNames(P)) {
       const d = Object.getOwnPropertyDescriptor(P, k);
@@ -423,8 +427,9 @@ Object.assign(Probe, {
             C.fb = a[1];
             C.open = { f: C.fb, drawn: 0, keepC: 1, keepD: 1, loadC: 1, loadD: 1 };
           }
-        } else if (drawn || k === 'blitFramebuffer') {
-          if (o) o.drawn = 1;
+        } else if (k === 'viewport') C.view = a[2] * a[3];
+        else if (drawn || k === 'blitFramebuffer') {
+          if (o) (o.drawn = 1), C.view > (o.px || 0) && (o.px = C.view);
           if (drawn) C.draws++;
         } else if (k === 'clear' && o && !o.drawn) {
           if (a[0] & g.DEPTH_BUFFER_BIT) o.loadD = 0;
@@ -447,7 +452,8 @@ Object.assign(Probe, {
       y[k] = (...a) => {
         C.calls++;
         C.draws++;
-        if (C.open) C.open.drawn = 1;
+        const o = C.open;
+        if (o) (o.drawn = 1), C.view > (o.px || 0) && (o.px = C.view);
         return many.apply(y, a);
       };
     }
@@ -672,7 +678,7 @@ Object.assign(Probe, {
       F = { passes: [], kinds: [], gore: [], T, base };
     await this.clock(every, 100);
     base.push(await this.clock(every, 150));
-    for (const k of ['history', 'shadow', 'haze', 'mirror', 'contact', 'glow', 'sprites', 'grade', 'ripple', 'join', 'other']) if (has.has(k)) await less(k, c => c.pass !== k), F.passes.push(k);
+    for (const k of ['history', 'shadow', 'haze', 'mirror', 'contact', 'glow', 'sprites', 'grade', 'screen', 'ripple', 'join', 'other']) if (has.has(k)) await less(k, c => c.pass !== k), F.passes.push(k);
     base.push(await this.clock(every, 150));
     for (const k of ['bodies', 'ground', 'plants', 'things', 'under', 'water', 'sky', 'far', 'rest']) if (kinds.has(k)) await less(k, c => c.kind !== k), F.kinds.push(k);
     // what a fight adds, by the programs that draw it (wounds.js, tissue.js, section.js, spill.js)
@@ -764,7 +770,7 @@ Object.assign(Probe, {
       L.push('', `WHAT EACH PART COSTS (against everything on; by ${main === 'whole' ? 'script and card on end' : 'script'}, the dearest first)`);
       for (const { r } of parts)
         L.push(
-          ` ${r.key === 'foes' || r.key === 'points' ? 'with' : 'without'} ${r.name}: ` +
+          ` ${this.WITH.test(r.key) ? 'with' : 'without'} ${r.name}: ` +
             (main === 'whole' ? `picture ${d(D(r, 'whole'))} ms (script ${d(D(r, 'jsW'))}, card ${d(D(r, 'wait'))}), then ${f(r.fps)} a second, ${r.late} late, held ${f(r.after)} | ` : '') +
             `script ${d(D(r, 'js'))} (99th ${d(D(r, 'p99'))}) | calls ${d(D(r, 'calls'))}, KB sent ${d(D(r, 'sent'))}, touched ${d(D(r, 'touched'))}, passes ${d(D(r, 'passes'))}, MB moved ${d(D(r, 'moved'))}, M points ${d(D(r, 'points'))}, draws ${d(D(r, 'draws'))}, page ${d(D(r, 'dom'))}` +
             (r.garbage !== undefined ? `, garbage ${d(D(r, 'garbage'))} KB` : ''),
@@ -935,7 +941,7 @@ Object.assign(Probe, {
       heats.push(this.heat());
       for (let i = 0; i < bouts.length && !this.halt; i++) {
         const [k, name, off, how] = bouts[i];
-        this.say(k === 'all' ? 'Everything on' : (k === 'foes' || k === 'points' ? 'With ' : 'Without ') + name);
+        this.say(k === 'all' ? 'Everything on' : (this.WITH.test(k) ? 'With ' : 'Without ') + name);
         if (how && this[how](true) === false) {
           M.skipped.push(name);
           continue;
