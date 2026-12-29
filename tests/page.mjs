@@ -1,7 +1,7 @@
 // node tests/page.mjs [shoal kelp …] [--upright] [--secs 5] [--report] [--shot name]
 // What the page above the picture costs in a fight (docs/PERF.md, "The page"): a real browser at an iPhone's size, five foes, a thumb that walks and one that strikes.
 // Nothing reaches the card, so what is left of the main thread's time is script, style, layout and paint. Chrome's own trace counts them.
-//   changes   to the DOM a picture, by whom      style, layout, paint…   how often a hundred pictures, and ms a picture      layers   that the compositor lays over the canvas
+//   changes   to the DOM a picture, by whom (small sheets of ui/marks.js that only move are told apart)      style, layout, paint…   how often a hundred pictures, and ms a picture      layers   that the compositor lays over the canvas
 // Fails when the page changes in a steady fight (--report only prints).
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
@@ -39,7 +39,7 @@ for (const region of want) {
   const sum = {};
   for (const e of events) if (e.ph === 'X' && /^(UpdateLayoutTree|Layout|PrePaint|Paint|Layerize|Commit|UpdateLayer|RasterTask|HitTest)$/.test(e.name)) { const s = (sum[e.name] ||= [0, 0]); s[0]++; s[1] += e.dur / 1000; }
   const n = got.n, big = layers.filter(l => l.drawsContent);
-  console.log(`${region}: changes ${(got.dom / n).toFixed(2)} a picture, most ${got.most}; ${Object.entries(sum).map(([k, [c, ms]]) => `${k} ${((c / n) * 100).toFixed(0)}/100 ${(ms / n).toFixed(3)} ms`).join(', ')}; layers ${big.length}, ${(big.reduce((a, l) => a + l.width * l.height, 0) / (852 * 393)).toFixed(1)} screens`);
+  console.log(`${region}: changes ${(got.dom / n).toFixed(2)} a picture, most ${got.most}, and ${(got.moved / n).toFixed(2)} small sheets moved; ${Object.entries(sum).map(([k, [c, ms]]) => `${k} ${((c / n) * 100).toFixed(0)}/100 ${(ms / n).toFixed(3)} ms`).join(', ')}; layers ${big.length}, ${(big.reduce((a, l) => a + l.width * l.height, 0) / (852 * 393)).toFixed(1)} screens`);
   console.log('  ' + Object.entries(got.who).sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, v]) => `${k} ${v}`).join('; '));
   console.log('  layers: ' + big.map(l => `${Math.round(l.width)}x${Math.round(l.height)}`).join(' '));
   if (!report && got.dom / n > 0.05) (bad++, console.log(`${region}: the page changes ${(got.dom / n).toFixed(2)} times a picture in a fight, the limit is 0.05`));
@@ -80,7 +80,7 @@ async function STAGE(region) {
 async function RUN(N) {
   const p = G.player, T = UI.el.touch, L = UI.el.sl.getBoundingClientRect(), who = {}, next = () => new Promise(r => requestAnimationFrame(r));
   const ev = (k, id, x, y, on = T) => on.dispatchEvent(new PointerEvent(k, { pointerId: id, pointerType: 'touch', clientX: x, clientY: y, bubbles: true, cancelable: true }));
-  let dom = 0, most = 0, was = 0;
+  let moved = 0, dom = 0, most = 0, was = 0;
   const x0 = L.x + L.width / 2, y0 = L.y + L.height / 2, atk = T.querySelector('.atk'), B = atk.getBoundingClientRect(), q = [B.x + 9, B.y + 9];
   // a second of it first: whatever the start of a fight changes is not a steady fight
   ev('pointerdown', 1, x0, y0);
@@ -95,10 +95,10 @@ async function RUN(N) {
     R.render(G.focus || p.pos);
   };
   for (let i = 0; i < 60; i++) await turn(i);
-  const mo = new MutationObserver(l => { for (const m of l) { dom++; const t = m.target.nodeType === 1 ? m.target : m.target.parentElement, k = (t.id ? '#' + t.id : (t.parentElement.id || t.parentElement.className) + '>' + t.nodeName + '.' + (t.getAttribute('class') || '')) + ' ' + (m.attributeName || m.type); who[k] = (who[k] || 0) + 1; } });
+  const mo = new MutationObserver(l => { for (const m of l) { if (m.target.parentElement && /^(plates|glow)$/.test(m.target.parentElement.id)) { moved++; continue; } dom++; const t = m.target.nodeType === 1 ? m.target : m.target.parentElement, k = (t.id ? '#' + t.id : (t.parentElement.id || t.parentElement.className) + '>' + t.nodeName + '.' + (t.getAttribute('class') || '')) + ' ' + (m.attributeName || m.type); who[k] = (who[k] || 0) + 1; } });
   mo.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
   for (let i = 60; i < N + 60; i++) { await turn(i); most = Math.max(most, dom - was); was = dom; }
   await next();
   mo.disconnect();
-  return { n: N, dom, most, who };
+  return { n: N, dom, most, who, moved };
 }

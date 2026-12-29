@@ -403,7 +403,7 @@ Object.assign(UI, {
     if (Save.live >= 0) {
       Save.pic = this.picture() || Save.pic;
       Save.now('held');
-    } else R.render(G.focus || G.player.pos); // the bars go from the picture as they go from the page
+    }
     const go = () => {
       this.held = null;
       S.close();

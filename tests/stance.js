@@ -70,9 +70,9 @@ for (const [id, part] of kinds) {
   f = await stand(id, o);
   blow(f, strike.light);
   step(2);
-  const bar = UI.fb.find(e => e._on);
+  const bar = Marks.foe.find(o => o.f === f);
   check(f.stance > 5 && !broken(f), `${who}: a light strike leaves no mark on its balance`);
-  if (f instanceof Creature && G.bossF !== f) check(bar && abs(bar.lastElementChild._v - f.stance / f.stanceMax) < 0.02, `${who}: the line under its life says ${bar && bar.lastElementChild._v}`);
+  if (f instanceof Creature && G.bossF !== f) check(bar && abs(bar.s - f.stance / f.stanceMax) < 0.02, `${who}: the line under its life says ${bar && bar.s}`);
   step(60 * 8);
   check(f.stance === 0, `${who}: it is still shaken long after`);
   if (f.topple) {

@@ -62,14 +62,14 @@ const UI = {
     $('#stage').insertAdjacentHTML(
       'beforeend',
       `
-<div id="sheet"><div id="probe"></div><div id="touch"><div class="stk" id="sl"><i></i></div><div class="stk" id="sr"><i></i></div>${Object.keys(this.NAME)
+<div id="plates" aria-hidden="true"></div><div id="sheet"><div id="probe"></div><div id="touch"><div class="stk" id="sl"><i></i></div><div class="stk" id="sr"><i></i></div>${Object.keys(this.NAME)
         .map(a => `<button data-a="${a}" class="${a}" aria-label="${this.NAME[a]}">${ico(a)}</button>`)
         .join('')}</div>
 <div id="hud" class="lay off"><div id="needle" hidden><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18"/><path d="M20 4L27 27 20 23 13 27Z"/></svg><span></span></div><div id="me"><div id="hp"></div><div id="st"></div><div class="belt"><div id="fl"></div><div id="nc" class="nc off"></div></div><div id="dare" class="off"></div><span id="frame-rate" hidden></span></div><div id="boss" class="off"><div></div><div class="gauge"></div><em></em></div></div>
 <div class="cb t"></div><div class="cb b"></div>
 <div class="lay" id="forks"></div><div class="lay" id="msgs"><button id="use" class="off"></button><div id="place" class="off"></div><div id="name" class="off"></div><div id="ban" class="off"></div><div id="big" class="off"></div><div id="kept" class="off">Written down</div></div>
 <button id="skip" class="off">Skip</button><button id="cz" class="off" aria-label="Chart">${ico('chart')}</button><button id="pz" class="off" aria-label="Pause"><svg viewBox="0 0 20 20"><path d="M4 2h4v16H4zM12 2h4v16h-4z"/></svg></button>
-${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p></p></div><div id="layers"></div><div class="lay" id="told"><div id="hint" class="off"></div><div id="over"><div id="notes" aria-live="polite"></div><div id="say" class="sub off" aria-live="polite" aria-atomic="true"><p></p></div></div></div></div>`,
+${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p></p></div><div id="layers"></div><div class="lay" id="told"><div id="hint" class="off"></div><div id="over"><div id="notes" aria-live="polite"></div><div id="say" class="sub off" aria-live="polite" aria-atomic="true"><p></p></div></div></div></div><div id="glow" aria-hidden="true"></div>`,
     );
     this.el = {};
     for (const e of document.querySelectorAll('#stage [id]')) this.el[e.id] = e;
@@ -164,6 +164,8 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
       put(q(k), 'left', lx + cos(a * D2R) * r * z, ly + sin(a * D2R) * r * z, s * z);
     }
     btn.forEach((b, i) => (b.on = !!(Marks.press[i] && Marks.press[i].on))); // a finger stays on its button while the page is laid out again
+    this.captionSizes = null; // (the notch may have moved too)
+    this.captionSize();
     Marks.press = btn;
     Marks.stale = 1;
   },
@@ -457,7 +459,6 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
   },
   // a picture of this moment, for the three descents and the book
   picture(w = 300, h = 200, q = 0.72) {
-    Marks.only = true;
     try {
       R.render(G.focus || G.player.pos);
       const s = App.cv,
@@ -469,9 +470,6 @@ ${this.titleHtml()}<div id="fade"></div><div id="away" class="lay off"><i></i><p
       return c.toDataURL('image/jpeg', q);
     } catch (e) {
       return null;
-    } finally {
-      Marks.only = false;
-      Marks.draw(); // what the screen shows next has them
     }
   },
   // the names on a pad's buttons
