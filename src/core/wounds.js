@@ -2283,6 +2283,8 @@ const Wounds = {
       }
     f.hides = l;
     if (typeof Tissue !== 'undefined') for (const h of l) Tissue.meet(h);
+    // and a cut is rehearsed on it as it comes near, not at the first blow: code runs slowly the first few times
+    if (l[0] && l[0].def.parts && f !== G.player) BodyParts.ahead(f, l[0], l[0].def.parts);
     return l;
   },
   // from now on every hurt() of this creature passes through Wounds.hurt
@@ -4018,22 +4020,25 @@ const Gore = {
     Soon.step();
     Cuts.spent = 0;
     Cuts.step();
+    Perf.mark('wounds');
     Wounds.update(dt);
     Passing.step(dt);
-    Spill.step(dt);
-    Stains.step(dt);
-    Debris.step(dt);
-    Tissue.step(dt);
-    BloodWater.step(dt);
+    Perf.end(), Perf.mark('blood');
+    if (!Perf.off.blood) Spill.step(dt), Stains.step(dt);
+    Perf.end(), Perf.mark('pieces');
+    if (!Perf.off.pieces) Debris.step(dt), Tissue.step(dt);
+    Perf.end(), Perf.mark('blood');
+    if (!Perf.off.blood) BloodWater.step(dt);
     Fire.step(dt);
-    LensDrops.step(dt);
+    if (!Perf.off.blood) LensDrops.step(dt);
+    Perf.end();
     GoreHero.step(dt);
     // the white flash of a hit would hide the wound at the very moment it opens
     for (const h of Wounds.hides) if (h.on && h.act.flash) h.act.flash[3] *= 0.3;
     const eye = G.lastCam ? G.lastCam.pos : G.player && G.player.pos;
-    for (const q of Debris.pieces) if (q.r > 0.16 || !eye || dist2(q.x, eye) < 11) R.actors.push(q.act); // (a scrap far off is a point)
+    if (!Perf.off.pieces) for (const q of Debris.pieces) if (q.r > 0.16 || !eye || dist2(q.x, eye) < 11) R.actors.push(q.act); // (a scrap far off is a point)
     const p = G.focus || (G.player && G.player.pos);
-    if (p) Stains.flush(p[0], p[2], p[1]);
+    if (p && !Perf.off.blood) Stains.flush(p[0], p[2], p[1]);
   },
   water(p) {
     const C = BloodWater.c,
@@ -4058,10 +4063,11 @@ const Gore = {
   send(eye) {
     GoreTable.upload();
     for (const h of Wounds.hides) if (h.dm) h.flush();
-    Tissue.lay(eye);
+    if (!Perf.off.pieces) Tissue.lay(eye);
   },
   // small solid things, drawn with the scene
   solid(VP, eye) {
+    if (Perf.off.pieces) return;
     Debris.draw(VP, eye);
     Tissue.draw(VP, eye);
   },
@@ -4089,9 +4095,10 @@ const Gore = {
     if (f && f.state === 'spit' && Wounds.level !== 'none') return Spill.burst(p, dir, { blood: Wounds.facts(f).blood, amount: n / 26, speed: 3.6 });
     Spill.burst(p, dir, { blood: f ? Wounds.facts(f).blood : 'brine', amount: n / 20, speed: 3 });
   };
-  R.early.push(c => Spill.early(c));
+  R.early.push(c => Perf.off.blood || Spill.early(c));
   FX.draw = function (c) {
     draw.call(this, c);
+    if (Perf.off.blood) return;
     WallMarks.draw(c);
     Spill.draw(c);
     LensDrops.draw(c);
