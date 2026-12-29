@@ -6,41 +6,68 @@
 // then its packets, each with its length before it (one byte up to 251, else two, as Opus itself does it).
 const Opus = {
   is: u => u.length > 8 && u[0] === 0x4f && (u[1] === 1 || u[1] === 2),
-  w: null,
+  w: [], // two threads: one for takes, one for long pieces, or a cry would have to wait until a minute of music is unfolded
   asked: new Map(),
   n: 0,
   // the thread, made when the first sound comes
-  up() {
-    if (this.w) return this.w;
-    const url = URL.createObjectURL(new Blob([`(function ${this.thread})()`], { type: 'text/javascript' })),
-      w = (this.w = new Worker(url)),
-      code = Uint8Array.from(atob(OPUS_CODE), c => c.charCodeAt(0));
+  up(i) {
+    if (this.w[i]) return this.w[i];
+    this.url = this.url || URL.createObjectURL(new Blob([`(function ${this.thread})(${this.loudest})`], { type: 'text/javascript' }));
+    this.code = this.code || Uint8Array.from(atob(OPUS_CODE), c => c.charCodeAt(0));
+    const w = (this.w[i] = new Worker(this.url));
     w.onmessage = e => {
+      Perf.mark('sound opened');
       const q = this.asked.get(e.data.id);
       this.asked.delete(e.data.id);
-      if (q) e.data.ears ? q.ok(e.data.ears) : q.no(new Error(e.data.why));
+      if (q) e.data.ears ? q.ok(e.data) : q.no(new Error(e.data.why));
+      Perf.end();
     };
     w.onerror = e => {
-      for (const q of this.asked.values()) q.no(new Error(e.message || 'the sound thread has stopped'));
-      this.asked.clear();
-      this.w = null;
+      for (const [id, q] of this.asked) if (q.i === i) q.no(new Error(e.message || 'the sound thread has stopped')), this.asked.delete(id);
+      this.w[i] = null;
     };
-    w.postMessage({ code }, [code.buffer]);
+    w.postMessage({ code: this.code });
     return w;
   },
-  // → [Float32Array…], one for each ear. rate: 48000, 32000, 24000 or 16000
-  open(u, rate) {
+  // → { ears: [Float32Array…], one for each ear, top: when it is loudest, in seconds }. rate: 48000, 32000, 24000 or 16000
+  // deep: so strong are the overtones that it gets of its lows (Snd.fetch). echo: it is how a place answers. That much of it is kept, in seconds, for one ear,
+  // and e says how strong it is
+  open(u, rate, { deep = 0, echo = 0 } = {}) {
     return new Promise((ok, no) => {
       const id = ++this.n,
-        b = u.slice();
-      this.asked.set(id, { ok, no });
-      this.up().postMessage({ id, b, rate }, [b.buffer]);
+        b = u.slice(),
+        i = u.length > 60000 ? 1 : 0;
+      this.asked.set(id, { ok, no, i });
+      this.up(1 - i); // (both at once, behind the loading page)
+      this.up(i).postMessage({ id, b, rate, deep, echo }, [b.buffer]);
     });
   },
   // which of the four a sound is unfolded at. want: 0, or what is enough for it
   rate: want => [16000, 24000, 32000].find(r => want && want <= r) || 48000,
+  // when x is loudest, in seconds from its sample i0. Found by listening to it: thirty milliseconds at a time, and more to what is high than to what is low, as an ear does
+  loudest: function (x, i0, rate) {
+    const w = Math.round(rate * 0.01),
+      n = Math.floor((x.length - i0) / w);
+    let a = 0,
+      b = 0,
+      most = 0,
+      was = 0,
+      top = 0;
+    for (let k = 0; k < n; k++) {
+      let c = 0;
+      for (let i = i0 + k * w, e = i + w; i < e; i++) {
+        const d = x[i] - 0.8 * was;
+        was = x[i];
+        c += d * d;
+      }
+      if (a + b + c > most) (most = a + b + c), (top = Math.max(0, k - 0.5) * 0.01);
+      a = b;
+      b = c;
+    }
+    return top;
+  },
   // what runs in the thread: nothing of the game is there
-  thread() {
+  thread(loudest) {
     let ready;
     // 48 to 32 kHz: two samples for every three, through a low-pass of forty-eight taps at 15 kHz
     const N = 48,
@@ -96,9 +123,66 @@ const Opus = {
           at += e - a;
         }
         return rate === 32000 ? out.map(x => thin(x, Math.floor((n * 2) / 3))) : out;
+      },
+      // A phone's own speaker gives next to nothing below 400 Hz, and a slam that lives down there is no louder on it than a step. So what is deep (SMALL,
+      // in score.js) gets overtones, k times as strong as the lows are once they have been driven against a soft wall, and only where the speaker can play them.
+      // What is played is one sound as before. tools/sound/small.mjs says who needs it
+      overtones = (x, k, rate) => {
+        const y = x.slice(),
+          n = y.length,
+          // the filters of a browser: the sharpness is in dB
+          pass = (low, hz, q) => {
+            const w = (2 * Math.PI * Math.min(hz, rate / 2)) / rate,
+              c = Math.cos(w),
+              al = Math.sin(w) / (2 * Math.pow(10, q / 20)),
+              a0 = 1 + al,
+              b0 = (low ? 1 - c : 1 + c) / 2 / a0,
+              b1 = low ? 2 * b0 : -2 * b0,
+              a1 = (-2 * c) / a0,
+              a2 = (1 - al) / a0;
+            let x1 = 0,
+              x2 = 0,
+              y1 = 0,
+              y2 = 0;
+            for (let i = 0; i < n; i++) {
+              const v = y[i],
+                o = b0 * v + b1 * x1 + b0 * x2 - a1 * y1 - a2 * y2;
+              x2 = x1;
+              x1 = v;
+              y2 = y1;
+              y[i] = y1 = o;
+            }
+          };
+        pass(true, 260, -5.3);
+        pass(true, 260, 2.3);
+        // a little lopsided, so that even overtones come as well as odd ones
+        for (let i = 0; i < n; i++) {
+          const v = Math.tanh(3 * Math.max(-1, Math.min(1, y[i])));
+          y[i] = v + 0.35 * Math.abs(v);
+        }
+        pass(false, 380, -5.3);
+        pass(false, 380, 2.3);
+        pass(true, 1500, -3);
+        for (let i = 0; i < n; i++) x[i] += k * y[i];
+      },
+      // for one ear, no longer than that, let down gently, and how strong it is as a whole
+      answer = (ears, secs, rate) => {
+        const all = ears[0].length,
+          n = Math.min(all, Math.round(secs * rate));
+        let e = 0;
+        if (secs < 9) for (const x of ears.splice(1)) for (let i = 0; i < all; i++) ears[0][i] += x[i];
+        ears.forEach((x, k) => {
+          for (let i = 0; i < all; i++) e += x[i] * x[i];
+          if (n === all) return;
+          const from = Math.floor(n * 0.6) / n,
+            w = 1.5708 / (1 - from);
+          for (let i = Math.floor(n * 0.6); i < n; i++) x[i] *= Math.cos((i / n - from) * w);
+          ears[k] = x.slice(0, n);
+        });
+        return e / ears.length;
       };
     self.onmessage = async e => {
-      const { code, id, b, rate } = e.data;
+      const { code, id, b, rate, deep, echo } = e.data;
       if (code) {
         const none = new Proxy({}, { get: () => () => 0 });
         ready = WebAssembly.instantiate(code, { env: none, wasi_snapshot_preview1: none }).then(r => {
@@ -111,7 +195,10 @@ const Opus = {
       }
       try {
         const ears = unfold(await ready, b, rate);
-        self.postMessage({ id, ears }, ears.map(x => x.buffer));
+        if (deep) for (const x of ears) overtones(x, deep, rate);
+        const e = echo ? answer(ears, echo, rate) : 0,
+          top = echo || ears[0].length > 20 * rate ? undefined : loudest(ears[0], 0, rate);
+        self.postMessage({ id, ears, top, e }, ears.map(x => x.buffer));
       } catch (err) {
         self.postMessage({ id, why: String(err && err.message) });
       }
