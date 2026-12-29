@@ -32,17 +32,31 @@ Object.assign(UI, {
     this.el.notes.hidden = true;
     this.layoutCaption();
   },
+  // How large the words of a caption are and how much room they have. Asking makes the page lay itself out in the middle of a picture (35 ms), so it is asked
+  // once for every shape of the page: behind the loading page and when the page changes (UI.lay), not when somebody speaks.
+  captionSize() {
+    const b = document.body.classList;
+    let key = `${Stage.w} ${Stage.h} ${Opt.get('text')} ${Opt.get('subSize')} ${Opt.get('btn')}`;
+    for (const c of ['touch', 'cine', 'compact', 'bossing', 'rot']) key += b.contains(c) ? ' 1' : ' 0';
+    const kept = (this.captionSizes ||= new Map()), had = kept.get(key);
+    if (had) return had;
+    const style = getComputedStyle(this.el.say.firstElementChild), pen = (this.captionPen ||= document.createElement('canvas').getContext('2d')),
+      px = parseFloat(style.fontSize) || 17,
+      o = { px, font: style.fontSize + ' ' + style.fontFamily, width: max(110, (this.el.over.clientWidth || 420) - 1.6 * px) };
+    // the first word in a font waits for the font
+    for (const f of [o.font, '600 ' + px * 0.82 + 'px system-ui,sans-serif']) (pen.font = f), pen.measureText('Isaude, is that you?');
+    if (kept.size > 24) kept.clear();
+    kept.set(key, o);
+    return o;
+  },
   // Recalculate only on a new line or a viewport/size change. Work in actual
   // font pixels so the same script can be read on a phone or on a large TV.
   layoutCaption() {
     const s = this.S;
     if (!s) return;
-    const l = s.line, p = this.el.say.firstElementChild;
-    const style = getComputedStyle(p);
-    const pen = this.captionPen ||= document.createElement('canvas').getContext('2d');
-    pen.font = style.fontSize + ' ' + style.fontFamily;
-    const px = parseFloat(style.fontSize) || 17;
-    const width = max(110, (this.el.over.clientWidth || 420) - 1.6 * px);
+    const l = s.line;
+    const { px, width, font } = this.captionSize(), pen = this.captionPen;
+    pen.font = font;
     let credit = 0;
     if (s.name) {
       pen.save();
