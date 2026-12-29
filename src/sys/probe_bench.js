@@ -1,6 +1,8 @@
 // ───────────────────────── the fight bench: ?bench=fight in the address (tests/fight_bench.mjs opens it; so can any browser, from a link alone) ─────────────────────────
 // A staged fight that goes on by itself, the same every time, with one part of the game left out in each bout (BOUTS). For every bout:
 //   · the script's time for a picture (average, 99th, most), and by part (Perf)
+//   · at the screen's pace, how long the page is held after the picture's script is done: Safari waits there until the picture two before is through the card
+//     (WebKit 226841, 227059), so on a phone that time is the card's own word. Here it is layout and painting, and whatever else got in
 //   · what the picture asks of the card, counted: calls, asks that wait for an answer, KB sent and KB of buffers touched by that, passes, MB a tile renderer loads
 //     and stores for the targets, draws, triangles, changes of the page
 //   · ways to draw that were never drawn before (a driver builds each to order: a stall), garbage and collections where the browser tells
@@ -15,9 +17,12 @@
 // Nothing is written: a descent of its own, as in Probe.run. docs/PERF.md, "The fight bench".
 Object.assign(Probe, {
   arg: (() => {
-    const q = new URLSearchParams(location.search),
-      n = (k, d) => (q.get(k) === null || q.get(k) === '' || isNaN(+q.get(k)) ? d : +q.get(k));
-    return { region: q.get('region') || 'shoal', seed: n('seed', 351), secs: n('secs', 2), parts: q.get('parts') || '', tier: n('tier', -1), step: n('step', 0), dumb: n('dumb', 0), px: n('px', 0), report: q.get('report') || '' };
+    const s = k => {
+        const m = new RegExp('[?&]' + k + '=([^&#]*)').exec(location.search);
+        return m ? decodeURIComponent(m[1]) : '';
+      },
+      n = (k, d) => (s(k) === '' || isNaN(+s(k)) ? d : +s(k));
+    return { region: s('region') || 'shoal', seed: n('seed', 351), secs: n('secs', 2), parts: s('parts'), tier: n('tier', -1), step: n('step', 0), dumb: n('dumb', 0), px: n('px', 0), report: s('report') };
   })(),
   // who fights where (tests/budget.mjs has the same five), and where they stand before him
   FIGHTS: {
@@ -361,7 +366,7 @@ Object.assign(Probe, {
     const g = gl,
       P = WebGL2RenderingContext.prototype,
       T = this.T,
-      C = (this.C = this.C || { calls: 0, asks: 0, passes: 0, moved: 0, draws: 0, dom: 0, was: null, open: null, fb: null, mo: null, many: null, who: {}, pics: 0 });
+      C = (this.C = this.C || { calls: 0, asks: 0, passes: 0, moved: 0, points: 0, draws: 0, dom: 0, was: null, open: null, fb: null, mo: null, many: null, who: {}, pics: 0 });
     if (!on) {
       if (!C.was) return;
       C.close();
@@ -373,7 +378,7 @@ Object.assign(Probe, {
     }
     C.was = {};
     C.open = null;
-    C.calls = C.asks = C.passes = C.moved = C.draws = C.dom = 0;
+    C.calls = C.asks = C.passes = C.moved = C.points = C.draws = C.dom = 0;
     // a pass is over: what a tile renderer had to load for it and has to store after it
     C.close = () => {
       const o = C.open;
@@ -381,11 +386,14 @@ Object.assign(Probe, {
       if (!o || !o.drawn) return;
       const m = o.f ? T.fbs.get(o.f) || {} : { c: [g.drawingBufferWidth, g.drawingBufferHeight, 4] };
       C.passes++;
+      let px = 0;
       for (const a in m) {
         if (!m[a]) continue;
         const dep = +a === g.DEPTH_ATTACHMENT;
         C.moved += m[a][0] * m[a][1] * m[a][2] * ((dep ? o.keepD : o.keepC) + (dep ? o.loadD : o.loadC));
+        px = max(px, m[a][0] * m[a][1]);
       }
+      C.points += px;
     };
     for (const k of Object.getOwnPropertyNames(P)) {
       const d = Object.getOwnPropertyDescriptor(P, k);
@@ -471,9 +479,10 @@ Object.assign(Probe, {
       if (C.passes > S.passesMost) S.passesMost = C.passes;
       S.moved += C.moved;
       if (C.moved > S.movedMost) S.movedMost = C.moved;
+      S.points += C.points;
       S.draws += C.draws;
       S.tris += Mesh.tris;
-      C.calls = C.asks = C.passes = C.moved = C.draws = 0;
+      C.calls = C.asks = C.passes = C.moved = C.points = C.draws = 0;
       C.pics++;
     }
     if (S.pics % 32 === 0) this.aim();
@@ -481,7 +490,7 @@ Object.assign(Probe, {
   },
   // the fight for so many seconds: at the screen's own pace, or (&step) sixty pictures for each, one after the other. keep: every picture's times are kept
   go(secs, how = 0, keep = false) {
-    const S = { n: 0, sec: 0, late: 0, uneven: 0, gap: 0, pics: 0, js: 0, most: 0, dr: 0, wait: 0, page: 0, pn: 0, made: 0, clean: 0, swept: 0, over: 0, sent: 0, sentMost: 0, touched: 0, touchedMost: 0, calls: 0, callsMost: 0, asks: 0, passes: 0, passesMost: 0, moved: 0, movedMost: 0, draws: 0, tris: 0, dom: 0, t: null, pm: null },
+    const S = { n: 0, sec: 0, late: 0, uneven: 0, gap: 0, pics: 0, js: 0, most: 0, dr: 0, wait: 0, page: 0, pn: 0, made: 0, clean: 0, swept: 0, over: 0, sent: 0, sentMost: 0, touched: 0, touchedMost: 0, calls: 0, callsMost: 0, asks: 0, passes: 0, passesMost: 0, moved: 0, movedMost: 0, points: 0, draws: 0, tris: 0, dom: 0, held: 0, t: null, pm: null },
       nth = this.nth,
       beat = this.beat,
       slow = (nth + 0.5) * beat + 1,
@@ -690,8 +699,8 @@ Object.assign(Probe, {
     r.touched = all.reduce((s, S) => s + S.touched, 0) / pics / 1024;
     r.touchedMost = max(...all.map(S => S.touchedMost)) / 1024;
     if (a.clean) (r.garbage = a.made / a.clean / 1024), (r.swept = a.swept);
-    if (c) Object.assign(r, { calls: c.calls / n(c), callsMost: c.callsMost, asks: c.asks / n(c), passes: c.passes / n(c), passesMost: c.passesMost, moved: c.moved / n(c) / 1e6, movedMost: c.movedMost / 1e6, draws: c.draws / n(c), tris: c.tris / n(c) / 1000, dom: c.dom / n(c) });
-    if (a.sec) Object.assign(r, { fps: (a.n * 1000) / a.sec, late: a.late, turns: a.n, uneven: (100 * a.uneven) / max(1, a.n), gap: a.gap, page: a.pn ? a.page / a.pn : 0 });
+    if (c) Object.assign(r, { calls: c.calls / n(c), callsMost: c.callsMost, asks: c.asks / n(c), passes: c.passes / n(c), passesMost: c.passesMost, moved: c.moved / n(c) / 1e6, movedMost: c.movedMost / 1e6, points: c.points / n(c) / 1e6, draws: c.draws / n(c), tris: c.tris / n(c) / 1000, dom: c.dom / n(c) });
+    if (a.sec) Object.assign(r, { fps: (a.n * 1000) / a.sec, late: a.late, turns: a.n, uneven: (100 * a.uneven) / max(1, a.n), gap: a.gap, after: a.pn ? a.page / a.pn : 0, afterMost: a.held });
     if (b) Object.assign(r, { jsW: b.js / n(b), wait: b.wait / n(b), draw: b.dr / n(b), whole: (b.js + b.wait) / n(b) });
     return r;
   },
@@ -704,10 +713,10 @@ Object.assign(Probe, {
       real = !this.arg.step,
       all = rows.filter(r => r.key === 'all'),
       line = r =>
-        ` script ${f(r.js)} (with its longest twentieth ${f(r.avg)}, 99th ${f(r.p99)}, most ${f(r.most)}) | ${k(r.calls)} calls (most ${k(r.callsMost)}), ${f(r.asks)} asks, ${k(r.sent)} KB sent (most ${k(r.sentMost)}), ${k(r.touched)} KB touched (most ${k(r.touchedMost)}), ${f(r.passes)} passes (most ${k(r.passesMost)}), ${f(r.moved)} MB moved (most ${f(r.movedMost)}), ${k(r.draws)} draws, ${k(r.tris)}k triangles, ${f(r.dom)} changes of the page` +
+        ` script ${f(r.js)} (with its longest twentieth ${f(r.avg)}, 99th ${f(r.p99)}, most ${f(r.most)}) | ${k(r.calls)} calls (most ${k(r.callsMost)}), ${f(r.asks)} asks, ${k(r.sent)} KB sent (most ${k(r.sentMost)}), ${k(r.touched)} KB touched (most ${k(r.touchedMost)}), ${f(r.passes)} passes (most ${k(r.passesMost)}), ${f(r.moved)} MB moved (most ${f(r.movedMost)}), ${f(r.points)} M points in its targets, ${k(r.draws)} draws, ${k(r.tris)}k triangles, ${f(r.dom)} changes of the page` +
         (r.garbage !== undefined ? ` | garbage ${k(r.garbage)} KB, ${r.swept} collections in ${r.pics}` : '') +
         ` | ${r.over} over 25 ms` +
-        (r.fps ? `\n   ${f(r.fps)} a second, ${r.late} late of ${r.turns}, uneven ${k(r.uneven)}%, longest gap ${k(r.gap)}, page ${f(r.page)}` : '') +
+        (r.fps ? `\n   ${f(r.fps)} a second, ${r.late} late of ${r.turns}, uneven ${k(r.uneven)}%, longest gap ${k(r.gap)}, held after the picture ${f(r.after)} (most ${f(r.afterMost)})` : '') +
         (r.whole !== undefined ? ` | waited for: script ${f(r.jsW)} (of it drawing ${f(r.draw)}) + card ${f(r.wait)} = ${f(r.whole)} of ${f(turn)}` : '');
     L.push(
       `${M.region}, seed ${this.arg.seed}; ${real ? 'at the screen\'s own pace, a picture every ' + (this.nth > 1 ? this.nth + ' turns' : 'turn') : 'in steps of a sixtieth'}${this.dumbed ? ', nothing reaches the card' : ''}; drawn ${R.main ? R.main.w + 'x' + R.main.h : '?'}, shown ${R.ow}x${R.oh}; ${LEVEL[App.q]}; sound ${M.sound}`,
@@ -742,8 +751,8 @@ Object.assign(Probe, {
       for (const { r } of parts)
         L.push(
           ` ${r.key === 'foes' || r.key === 'points' ? 'with' : 'without'} ${r.name}: ` +
-            (main === 'whole' ? `picture ${d(D(r, 'whole'))} ms (script ${d(D(r, 'jsW'))}, card ${d(D(r, 'wait'))}), then ${f(r.fps)} a second, ${r.late} late | ` : '') +
-            `script ${d(D(r, 'js'))} (99th ${d(D(r, 'p99'))}) | calls ${d(D(r, 'calls'))}, KB sent ${d(D(r, 'sent'))}, touched ${d(D(r, 'touched'))}, passes ${d(D(r, 'passes'))}, MB moved ${d(D(r, 'moved'))}, draws ${d(D(r, 'draws'))}, page ${d(D(r, 'dom'))}` +
+            (main === 'whole' ? `picture ${d(D(r, 'whole'))} ms (script ${d(D(r, 'jsW'))}, card ${d(D(r, 'wait'))}), then ${f(r.fps)} a second, ${r.late} late, held ${f(r.after)} | ` : '') +
+            `script ${d(D(r, 'js'))} (99th ${d(D(r, 'p99'))}) | calls ${d(D(r, 'calls'))}, KB sent ${d(D(r, 'sent'))}, touched ${d(D(r, 'touched'))}, passes ${d(D(r, 'passes'))}, MB moved ${d(D(r, 'moved'))}, M points ${d(D(r, 'points'))}, draws ${d(D(r, 'draws'))}, page ${d(D(r, 'dom'))}` +
             (r.garbage !== undefined ? `, garbage ${d(D(r, 'garbage'))} KB` : ''),
         );
       L.push(` (everything on differed from itself by ${f(noise)} ms: less than that says nothing)`);
@@ -872,7 +881,12 @@ Object.assign(Probe, {
       const ch = new MessageChannel();
       ch.port1.onmessage = () => {
         const S = this.cur;
-        if (S && this.pend) (S.page += performance.now() - this.pend), S.pn++;
+        if (S && this.pend) {
+          const w = performance.now() - this.pend;
+          S.page += w;
+          S.pn++;
+          if (w > S.held) S.held = w;
+        }
         this.pend = 0;
       };
       this.port = ch.port2;

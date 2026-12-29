@@ -19,7 +19,7 @@ const A = process.argv.slice(2),
   flag = k => A.includes('--' + k),
   opt = (k, d) => (A.includes('--' + k) ? A[A.indexOf('--' + k) + 1] : d),
   f1 = v => (v === undefined || v === null || isNaN(v) ? '?' : Math.abs(v) < 9.95 ? v.toFixed(1) : v.toFixed(0)),
-  HEAD = [['js', 'script ms'], ['p99', '99th'], ['most', 'most'], ['calls', 'calls'], ['asks', 'asks'], ['sent', 'KB sent'], ['touched', 'KB touched'], ['passes', 'passes'], ['moved', 'MB moved'], ['draws', 'draws'], ['dom', 'page'], ['garbage', 'garbage KB'], ['over', 'over 25'], ['fps', 'a second'], ['late', 'late'], ['whole', 'script+card']],
+  HEAD = [['js', 'script ms'], ['p99', '99th'], ['most', 'most'], ['calls', 'calls'], ['asks', 'asks'], ['sent', 'KB sent'], ['touched', 'KB touched'], ['passes', 'passes'], ['moved', 'MB moved'], ['points', 'M points'], ['draws', 'draws'], ['dom', 'page'], ['garbage', 'garbage KB'], ['over', 'over 25'], ['fps', 'a second'], ['late', 'late'], ['whole', 'script+card'], ['after', 'held after']],
   mean = (rows, k) => { const v = rows.map(r => r[k]).filter(x => typeof x === 'number'); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : undefined; },
   everything = d => Object.fromEntries(HEAD.map(([k]) => [k, mean(d.rows.filter(r => r.key === 'all'), k)]));
 
