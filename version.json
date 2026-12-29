@@ -1,14 +1,27 @@
 {
  "name": "Hadal",
- "version": "0.13",
+ "version": "0.13.1",
  "date": "29 December 2026",
  "memo": [],
- "build": 18,
- "hash": "41f948f280",
+ "build": 19,
+ "hash": "f6393e9364",
  "site": "https://rkielgpt-creator.github.io/hadal/",
  "saves": 1,
  "shell": 1,
  "past": [
+  {
+   "version": "0.13",
+   "date": "29 December 2026",
+   "memo": [
+    "Fights run lighter, with the same picture. In a long fight the game now gives your phone's graphics chip about a quarter fewer drawing commands and less than half the data.",
+    "A wound is carved over several pictures. It no longer holds up the one in which the blow lands.",
+    "The bars of life and stamina are drawn with the picture and no longer disturb the page above it.",
+    "Sounds are prepared beside the game instead of in the middle of a blow.",
+    "The open country is drawn with about a third fewer triangles while you walk.",
+    "If a phone falls behind in a fight, the pace holds and the picture softens a little for that moment. Afterwards it comes back at once.",
+    "New to find: machines that work together, locks that are small puzzles, vaults and chests. The anchor can be laid down and called back."
+   ]
+  },
   {
    "version": "0.12",
    "date": "28 December 2026",
@@ -200,21 +213,19 @@
    ]
   }
  ],
- "size": 52425899,
- "wire": 48066897,
- "list": "f53973e99ae9449572130b0f0be4f6f168dfdf392988181b37b3975ff371f0ed",
+ "size": 52447291,
+ "wire": 48072141,
+ "list": "c4e78f8aeb9862ca52b796ac023231626fbd8ee9dff9a155a815e1e4d7504be1",
  "whole": [
-  149872347,
-  "8c836a7cde7dd19b973c6aa6dd95e5585577801b569f83fe14843f4464d6ed2a",
-  109300443
+  149893138,
+  "961aab9d5658cabe02a7e92cd7cd2a44d5a1cdea5c8fae7d9b7eae783e8909b5",
+  109306211
  ],
  "details": [
-  "Fights run lighter, with the same picture. In a long fight the game now gives your phone's graphics chip about a quarter fewer drawing commands and less than half the data.",
-  "A wound is carved over several pictures. It no longer holds up the one in which the blow lands.",
-  "The bars of life and stamina are drawn with the picture and no longer disturb the page above it.",
-  "Sounds are prepared beside the game instead of in the middle of a blow.",
-  "The open country is drawn with about a third fewer triangles while you walk.",
-  "If a phone falls behind in a fight, the pace holds and the picture softens a little for that moment. Afterwards it comes back at once.",
-  "New to find: machines that work together, locks that are small puzzles, vaults and chests. The anchor can be laid down and called back."
+  "Mended: the game could stand still at a beacon after the waves of foes, and again every time the save was opened. What stopped it can't stop it any more.",
+  "If anything else ever breaks, only that part drops out and the descent goes on. The pause has \"Runs badly? Copy a report\", and it now says what broke.",
+  "Blows that throw blood or limbs no longer make the game wait for the graphics chip.",
+  "Every picture takes three drawing steps fewer and looks the same. The bars are as sharp as before.",
+  "Foes behind you no longer live at half pace."
  ]
 }

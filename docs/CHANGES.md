@@ -1,5 +1,13 @@
 # Hadal
 
+## 0.13.1 (29 December 2026)
+
+- Mended: the game could stand still at a beacon after the waves of foes, and again every time the save was opened. What stopped it can't stop it any more.
+- If anything else ever breaks, only that part drops out and the descent goes on. The pause has "Runs badly? Copy a report", and it now says what broke.
+- Blows that throw blood or limbs no longer make the game wait for the graphics chip.
+- Every picture takes three drawing steps fewer and looks the same. The bars are as sharp as before.
+- Foes behind you no longer live at half pace.
+
 ## 0.13 (29 December 2026)
 
 - Fights run lighter, with the same picture. In a long fight the game now gives your phone's graphics chip about a quarter fewer drawing commands and less than half the data.
