@@ -10,7 +10,7 @@ const Gash = {
   // a face without a picture has no map of its own: this stands in for it, one for each body and its fluid (Section.wear)
   map(h) {
     const b = h.def.blood || {};
-    return { t: null, side: 0, no: 0, refs: 1e9, born: G.time, hot: b.hot ? 1 : 0, neu: { blood: 0.62, brine: 0.6, sea: 0.45, water: 0.4, tar: 0.4, wax: 0.6, oil: 0.6, ink: 0.35 }[b.is] || 0.2 };
+    return { refs: 1, born: G.time, hot: b.hot ? 1 : 0, neu: { blood: 0.62, brine: 0.6, sea: 0.45, water: 0.4, tar: 0.4, wax: 0.6, oil: 0.6, ink: 0.35 }[b.is] || 0.2 };
   },
   wants(h, w) {
     const M = MATTER[w.matter] || MATTER.skin;
@@ -239,7 +239,9 @@ const Gash = {
       A.done();
       return null;
     }
-    const x = { parts: [{ from: 0, to: A.ni, map: this.map(h) }], n: A.n, src: A.b.slice(0, A.n * 28), sc: A.sc.slice(0, A.n * 4), uv: A.uv.slice(0, A.n * 2), ix: A.ix.slice(0, A.ni), bone: w.bone, c: c.slice(), wet: 0, gash: w };
+    const map = this.map(h);
+    Section.tell(A, 0, map);
+    const x = { parts: [{ from: 0, to: A.ni, map }], n: A.n, src: A.b.slice(0, A.n * 28), sc: A.sc.slice(0, A.n * 4), uv: A.uv.slice(0, A.n * 2), ix: A.ix.slice(0, A.ni), bone: w.bone, c: c.slice(), wet: 0, gash: w };
     A.done();
     (h.extra = h.extra || []).push(x);
     this.pack(h);
@@ -256,16 +258,18 @@ const Gash = {
     const i = (h.extra || []).indexOf(x);
     if (i < 0) return;
     h.extra.splice(i, 1);
+    this.lose(x);
     this.pack(h);
   },
-  // All that stand open on one body are one mesh, and one call of the card
+  // All that stands open on one body, and what is left where something came off, is one mesh and one call of the card
   pack(h) {
-    const L = (h.extra || []).filter(x => x.gash),
+    const L = h.extra || [],
       d = h.an.d;
     if (h.pack) h.pack.free();
     h.pack = null;
     if (!L.length || h.line < 0) return;
-    const A = new CarveMesh(d.lo, d.ext);
+    const A = new CarveMesh(d.lo, d.ext),
+      D = (Carve.dm = Carve.dm || new Uint8Array(CARVE_MAX * 8));
     A.tex = d.uv || null;
     A.ends = true;
     for (const x of L) {
@@ -275,12 +279,16 @@ const Gash = {
       A.b.set(x.src, v * 28);
       A.sc.set(x.sc, v * 4);
       A.uv.set(x.uv, v * 2);
+      x.dm ? D.set(x.dm, v * 8) : D.fill(0, v * 8, (v + x.n) * 8);
       for (let i = 0; i < x.ix.length; i++) A.ix[i0 + i] = x.ix[i] + v;
       A.n += x.n;
       A.ni += x.ix.length;
     }
-    A.parts.push({ from: 0, to: A.ni, map: L[L.length - 1].parts[0].map });
-    h.pack = A.mesh(d.ext, null);
+    h.pack = A.mesh(d.ext, D);
     A.done();
+  },
+  // it is gone: nothing shows its cut any more
+  lose(x) {
+    for (const q of x.parts) Section.drop(q.map);
   },
 };

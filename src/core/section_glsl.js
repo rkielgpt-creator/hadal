@@ -257,14 +257,16 @@ GORE.v += `
 #endif`;
 GORE.fd += `
 #ifdef WND
-in vec4 vSc;uniform sampler2DArray uSec;uniform vec4 uSw;
+in vec4 vSc;uniform sampler2DArray uSec;
 // red has nothing to live on in the light of the deep, so part of it is taken as white
 vec3 scW(vec3 c){return dot(c,vec3(.30,.50,.20))*vec3(1.18,.98,.92)-c;}
 #endif`;
 GORE.f += `
 #ifdef WND
- if(vSc.z>.03){int sk=int(vSc.z*16.+.5);vec3 nf=normalize(vWn),Nf=nf,X=vWb.xyz,dx=dFdx(X),dy=dFdy(X);if(!gl_FrontFacing&&sk!=1)nf=-nf;float pf=max(length(dx),length(dy)),wet=uSw.x,old=uSw.y;vec3 own=alb;wEm=vec3(0.);wSh=vec3(1.);wCoat=0.;wCn=1.;em=0.;metal=0.;ao=1.;
-  if(sk==1){float hs=vSc.w*2.;vec2 P=(vSc.xy-.5)*2.*hs,ux=dFdx(vSc.xy),uy=dFdy(vSc.xy);vec4 A=texture(uSec,vec3(vSc.xy,0.)),B=texture(uSec,vec3(vSc.xy,1.));vec2 Bs=texture(uSec,vec3(vSc.xy,1.),2.6).xy*2.-1.;
+ if(vSc.z>.03){int sc_=int(vSc.z*65535.+.5),sk=sc_>>12,no_=(sc_&4095)>>5;vec4 I_=no_>0?gt(${GORE_LINES+1},no_):vec4(0.);float t_=max(0.,uT-I_.x),lay_=I_.w*2.;
+  // how the wet on it has aged, how hot it is still, how much of its light is taken as white
+  vec4 uSw=no_>0?vec4(.25+.8*smoothstep(-.3,2.6,t_),smoothstep(14.,80.,t_),I_.y*(.42+.58*exp(-t_/26.)),I_.z):vec4(0.);if(sk==1&&lay_<0.)sk=6;vec3 nf=normalize(vWn),Nf=nf,X=vWb.xyz,dx=dFdx(X),dy=dFdy(X);if(!gl_FrontFacing&&sk!=1)nf=-nf;float pf=max(length(dx),length(dy)),wet=uSw.x,old=uSw.y;vec3 own=alb;wEm=vec3(0.);wSh=vec3(1.);wCoat=0.;wCn=1.;em=0.;metal=0.;ao=1.;
+  if(sk==1){float hs=vSc.w*2.;vec2 P=(vSc.xy-.5)*2.*hs,ux=dFdx(vSc.xy),uy=dFdy(vSc.xy);vec4 A=texture(uSec,vec3(vSc.xy,lay_)),B=texture(uSec,vec3(vSc.xy,lay_+1.));vec2 Bs=texture(uSec,vec3(vSc.xy,lay_+1.),2.6).xy*2.-1.;
    vec3 r1=cross(dy,nf),r2=cross(nf,dx),T1=normalize(r1*ux.x+r2*uy.x+nf*1e-9),T2=normalize(r1*ux.y+r2*uy.y+nf*1e-9);
    // finer than the picture holds: the grain of wet flesh
    vec4 g=gdt(${GORE_L('FLESH')},P,30.,pf);vec2 z=gn(P*26.,pf*26.),z2=gn(P*7.,pf*7.);vec2 m=(B.xy*2.-1.)+(g.xy*2.-1.)*.10+z*.05,ms=Bs+z2*.10;
