@@ -72,7 +72,9 @@ const Governor = {
   lay(i) {
     const s = (this.now = this.list[(this.at = clamp(i, 0, this.list.length - 1))]);
     App.lv = this.at;
-    R.lodK = LODK[App.q] * (s.eco ? 0.9 : 1) * (s.px < 0.8 ? 0.45 + 0.55 * s.px : 1);
+    // (far things a little coarser with the first step; coarser still only on Low, whose own steps go that far: the far steps of a fight change no mesh, for a mesh
+    // that changes is seen)
+    R.lodK = LODK[App.q] * (s.eco ? 0.9 : 1) * (App.q === 0 && s.px < 0.8 ? 0.45 + 0.55 * s.px : 1);
     R.half = !!s.eco || App.q === 0;
     this.fresh(this.size(s.px) ? 1.2 : 0.6);
   },
@@ -200,9 +202,10 @@ const Governor = {
     return true;
   },
   // ───── a fight. Motion hides softness and shows every stutter, and a screen of sixty turns knows only sixty and thirty: the fall to thirty is what he feels. So while foes are
-  // about him the points give way first and further than at rest, and the rate last. Down to KEEN nobody can tell: the same fight filmed on a phone's screen on its side at
-  // each size and laid beside the whole one (tests/kit/keen.js, tools/keen.py: at 0.72 a twentieth less fine detail, outlines as they were; at 0.55 a tenth less, and steps
-  // along a bright blade for whoever looks at a still picture). So a card that falls behind in a fight goes there in one step, and below it only while it is still behind.
+  // about him the points give way first and further than at rest, and the rate last. Down to KEEN nobody can tell: the same fight, the same moments, filmed on a phone's
+  // screen on its side at each size as R.scale draws it and laid beside the whole picture (tests/kit/keen.js, tools/keen.py): at 0.72 it keeps 98% of its fine detail and
+  // its outlines as they are, at 0.55 still 96%; two films of the whole picture differ by more than that in what flies about. So a card that falls behind in a fight goes
+  // to KEEN in one step, and below it only while it is still behind.
   // Nothing is tried meanwhile: no card is woken, no screen listened to, nothing comes back, for each of those is a picture that stumbles. And nothing is given up without
   // cause: only what the last fights had to give is given up beforehand, at the moment foes notice him and before a blow has fallen, and never more than nobody can tell.
   // When it is over, all he had before is back at once: what a fight costs has gone with it.
