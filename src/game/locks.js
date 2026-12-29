@@ -46,18 +46,23 @@ Object.assign(Locks, {
       Bus.emit('unlocked', { lock: T, node: n, p: g.p });
     };
     this.sets.push(T);
-    out.push(() => (T.body && T.body.free(), listDrop(this.sets, T)));
+    out.push(() => (T.body && T.body.free(), T.coming && T.coming.free(), listDrop(this.sets, T)));
     return T;
   },
   // all of a lock that stands still is one body: what works it, the gate's frame, the chains and what is behind it
   build(T) {
     const g = T.q.gate;
-    T.body = new Made({ n: T.n, key: T.key + 'b', p: g.p, yaw: g.yaw, seed: gmix(T.n.seed, gname(T.key)) }, b => {
+    const body = (T.coming = new Made({ n: T.n, key: T.key + 'b', p: g.p, yaw: g.yaw, slow: true, seed: gmix(T.n.seed, gname(T.key)) }, b => {
       for (const M of T.ms) if (M.d.build) Made.fold(b, M.p, M.yaw, u => M.d.build(u, M.q, M));
       if (T.more) T.more(b);
+    }));
+    body.made.then(() => {
+      if (body.gone) return;
+      T.coming = null;
+      T.body = body;
+      body.show();
+      body.stand();
     });
-    T.body.show();
-    T.body.stand();
   },
   sets: [],
   // a sentence for a gate that a room has asked for, and which of its spots each part of it gets
@@ -154,7 +159,7 @@ Object.assign(Locks, {
       G.did.lock = 1;
       UI.note({ title: 'The gate is shut', text: 'Follow the chain from the lamp over it to what opens it.', secs: 8, wait: 20 });
     }
-    for (const T of this.sets) if (!T.body && dist2(T.p, p) < 46) return void this.build(T); // one a picture
+    for (const T of this.sets) if (!T.body && !T.coming && dist2(T.p, p) < 46) return void this.build(T); // one a picture
   },
 });
 // ───── the sentences

@@ -11,6 +11,9 @@
 //   --warm                 writes src/core/warm_list.js: every way a program was drawn with (core/warm.js). Without it the test names those that are missing there
 //   --spikes               the longest pictures of script and what was in them (what is spread over functions that have nothing to do with it is the engine itself: garbage, compiling)
 //   --who                  adds, for every scene, which lines of the source make the calls, the uploads and the passes
+//   --prof [30]            which functions the timed pictures spend their script in: ms a picture by themselves, and with all they call
+//   --heap [30]            the same for garbage: KB a picture, and who called for it. Not together with --prof
+//   --print                a number for how the fight went (where everybody was, every bone): the same before and after means it plays the same
 //   made                   KB of garbage a picture (Chrome only)
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
@@ -20,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { weigh } from './size.mjs';
 const A = process.argv.slice(2), flag = k => A.includes('--' + k) && A.splice(A.indexOf('--' + k), 1).length > 0,
   opt = (k, d) => { const i = A.indexOf('--' + k); return i < 0 ? d : A.splice(i, 2)[1]; };
-const warm = flag('warm'), spikes = flag('spikes'), who = flag('who'), wk = flag('webkit'), report = flag('report'), secs = +opt('secs', 10), seed = +opt('seed', 112), tier = +opt('tier', 1), out = opt('json', ''), evalFile = opt('eval', '');
+const warm = flag('warm'), spikes = flag('spikes'), who = flag('who'), wk = flag('webkit'), report = flag('report'), print = flag('print'), prof = +opt('prof', 0), heap = +opt('heap', 0), secs = +opt('secs', 10), seed = +opt('seed', 112), tier = +opt('tier', 1), out = opt('json', ''), evalFile = opt('eval', '');
 const base = path.resolve(opt('root', path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')));
 const want = A.length ? A : ['shoal', 'open', 'kelp', 'parish', 'vents'];
 const scenes = want.flatMap(s => (s.includes(':') ? [s] : [s + ':walk', s + ':fight']));
@@ -40,6 +43,7 @@ await new Promise(r => server.listen(0, '127.0.0.1', r));
 const args = ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-precise-memory-info', '--js-flags=--expose-gc'];
 const browser = wk ? await webkit.launch() : await chromium.launch({ executablePath: process.env.CHROME, args });
 let bad = 0;
+const told = [];
 const rows = [];
 // the pages count side by side, but only one of them at a time is timed: four at once on four cores say twice what one alone would
 let clock = Promise.resolve();
@@ -51,14 +55,25 @@ const play = async (region, kinds) => {
   const page = await browser.newPage({ viewport: { width: 852, height: 393 }, hasTouch: !wk, isMobile: !wk, deviceScaleFactor: 3 });
   page.on('pageerror', e => (bad++, console.error(region, 'page error:', e.message)));
   page.on('console', m => m.type() === 'error' && !/404/.test(m.text()) && (bad++, console.error(region, m.text().slice(0, 300))));
-  await page.exposeFunction('clockMine', () => mine(region));
-  await page.exposeFunction('clockDone', () => done(region));
+  const cdp = prof || heap ? await page.context().newCDPSession(page) : null;
+  let timed = 0;
+  await page.exposeFunction('clockMine', async () => {
+    await mine(region);
+    if (prof) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 100 }); await cdp.send('Profiler.start'); }
+    if (heap) await cdp.send('HeapProfiler.startSampling', { samplingInterval: 4096, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
+  });
+  await page.exposeFunction('clockDone', async () => {
+    const n = secs * 60, tag = region + ':' + kinds[timed++];
+    if (prof) told.push(dearest(tag, (await cdp.send('Profiler.stop')).profile, n, prof));
+    if (heap) told.push(garbage(tag, (await cdp.send('HeapProfiler.stopSampling')).profile, n, heap));
+    done(region);
+  });
   await page.addInitScript(() => {
     let s = 351;
     Math.random = () => { let x = (s = (s + 0x6d2b79f5) | 0); x = Math.imul(x ^ (x >>> 15), x | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
   });
   await page.goto('http://127.0.0.1:' + server.address().port + '/dev.html?manual');
-  const some = (await page.evaluate(BUDGET, { region, kinds, secs, seed, tier, who, spikes, warm, code: evalFile ? fs.readFileSync(evalFile, 'utf8') : '' }));
+  const some = (await page.evaluate(BUDGET, { region, kinds, secs, seed, tier, who, spikes, warm, print, code: evalFile ? fs.readFileSync(evalFile, 'utf8') : '' }));
   for (const c of some[0].combos) seen.add(c);
   delete some[0].combos;
   await page.close();
@@ -78,10 +93,12 @@ server.close();
 rows.sort((a, b) => scenes.indexOf(a.scene) - scenes.indexOf(b.scene));
 const f1 = v => (v < 10 ? v.toFixed(1) : v.toFixed(0)), two = (a, k = 1) => f1(a[0] / k) + '/' + f1(a[1] / k);
 const COL = [['scene', r => r.scene], ['main k', r => two(r.main, 1000)], ['draws', r => two(r.mainD)], ['mirror k', r => two(r.refl, 1000)], ['draws', r => two(r.reflD)], ['shadow k', r => two(r.shadow, 1000)], ['calls', r => two(r.calls)], ['asks', r => two(r.asks)],
-  ['up KB', r => two(r.up, 1024)], ['touched', r => two(r.touched, 1024)], ['passes', r => two(r.passes)], ['moved MB', r => two(r.moved, 1e6)], ['dom', r => two(r.dom)], ['script ms', r => r.js.map(v => v.toFixed(1)).join('/')], ['upd+draw', r => r.parts.map(v => v.toFixed(1)).join('+')], ['made KB', r => (r.made < 0 ? '?' : f1(r.made / 1024))]];
+  ['up KB', r => two(r.up, 1024)], ['land k', r => two(r['land tris'], 1e3)], ['draws', r => two(r['land draws'])], ['calls', r => two(r['land calls'])], ['KB', r => two(r['land sent'], 1024)], ['touched', r => two(r.touched, 1024)], ['passes', r => two(r.passes)], ['moved MB', r => two(r.moved, 1e6)], ['dom', r => two(r.dom)], ['script ms', r => r.js.map(v => v.toFixed(1)).join('/')], ['upd+draw', r => r.parts.map(v => v.toFixed(1)).join('+')], ['made KB', r => (r.made < 0 ? '?' : f1(r.made / 1024))]];
 const T = [COL.map(c => c[0]), ...rows.map(r => COL.map(c => c[1](r)))], W = COL.map((_, i) => Math.max(...T.map(r => r[i].length)));
 for (const r of T) console.log(r.map((c, i) => c.padEnd(W[i])).join('  '));
 for (const r of rows) for (const k in r.who || {}) { console.log(`\n${r.scene} ${k}`); for (const [n, id] of r.who[k]) console.log('  ' + String(n).padStart(9) + '  ' + id); }
+for (const t of told) console.log(t);
+for (const r of rows) if (r.print) console.log(`${r.scene} print ${r.print}`);
 console.log(`this machine: ${rows.map(r => (r.pace / PACE).toFixed(1)).join(' ')} times the usual one's time`);
 for (const r of rows) if (r.long) console.log(`\n${r.scene}, the longest\n  ` + r.long.join('\n  '));
 for (const r of rows) if (r.eval !== undefined) console.log(r.scene, typeof r.eval === 'string' ? r.eval : JSON.stringify(r.eval));
@@ -134,7 +151,67 @@ if (!report) {
 }
 process.exit(bad && !report ? 1 : 0);
 
+// self and whole time by function, for what hangs under update and render
+function dearest(tag, P, n, top) {
+  const by = new Map(P.nodes.map(x => [x.id, x])), ms = new Map(), F = new Map();
+  for (let i = 0; i < P.samples.length; i++) ms.set(P.samples[i], (ms.get(P.samples[i]) || 0) + (P.timeDeltas[i + 1] || 0) / 1000);
+  const name = x => { const c = x.callFrame; return (c.functionName || '()') + ' ' + c.url.split('/').pop() + (c.url ? ':' + (c.lineNumber + 1) : ''); };
+  const walk = (x, on, up) => {
+    const k = name(x), t = ms.get(x.id) || 0, first = on && !up.has(k);
+    if (!on) on = /^(update game|render render)\./.test(k) ? k[0] : '';
+    let sum = t;
+    if (first || on) up.add(k);
+    for (const c of x.children || []) sum += walk(by.get(c), on, up);
+    if (on || /^\(garbage/.test(k)) { const f = F.get(k) || F.set(k, [0, 0]).get(k); f[0] += t; if (first || !up.has(k) || on) f[1] += first || x.top ? sum : 0; }
+    if (first) up.delete(k);
+    return sum;
+  };
+  walk(P.nodes[0], '', new Set());
+  // the way down from the game's step, merged by name
+  const tree = new Map(), all = x => { let t = ms.get(x.id) || 0; for (const c of x.children || []) t += all(by.get(c)); return t; };
+  const lay = (x, path, d) => { const k = path + '>' + name(x); if (d > 11) return; tree.set(k, (tree.get(k) || 0) + all(x)); for (const c of x.children || []) lay(by.get(c), k, d + 1); };
+  for (const x of P.nodes) if (/^update game\./.test(name(x))) lay(x, '', 0);
+  const down = [...tree].filter(x => x[1] / n > 0.02).sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([k, v]) => { const l = k.split('>'); return `  ${(v / n).toFixed(3)} ${' '.repeat(l.length)}${l[l.length - 1]}`; }).join('\n');
+  // the long pictures: what was called in each of them, by the heaviest ways down
+  const dad = new Map();
+  for (const x of P.nodes) for (const c of x.children || []) dad.set(c, x.id);
+  const chain = new Map(), way = id => { if (chain.has(id)) return chain.get(id); const l = []; for (let i = id; i; i = dad.get(i)) l.push(name(by.get(i))); l.reverse(); const at = l.findIndex(k => /^(update game|render render)\./.test(k)); const w = at < 0 ? (/garbage/.test(l[l.length - 1]) ? ['(garbage)'] : null) : l.slice(at); chain.set(id, w); return w; };
+  const pics = [];
+  let pic = null, last = '';
+  for (let i = 0; i < P.samples.length; i++) {
+    const w = way(P.samples[i]), t = (P.timeDeltas[i + 1] || 0) / 1000;
+    if (!w) { continue; }
+    if (w[0] !== '(garbage)') { if (w[0][0] === 'u' && last !== 'u') pics.push((pic = { t: 0, m: new Map() })); last = w[0][0]; }
+    if (!pic) continue;
+    pic.t += t;
+    let path = '';
+    for (const k of w) { path += '>' + k; pic.m.set(path, (pic.m.get(path) || 0) + t); }
+  }
+  const long = pics.slice(20).sort((a, b) => b.t - a.t).slice(0, 16).map(q => {
+    const L = [...q.m].filter(x => x[1] > q.t * 0.12 && x[1] > 1).sort((a, b) => b[1] - a[1] || b[0].length - a[0].length), out = [];
+    for (const [w, t] of L) if (!L.some(([v, u]) => v.startsWith(w + '>') && u > t * 0.85)) out.push(t.toFixed(1) + ' ' + w.split('>').slice(-4).join('>').replace(/\.js/g, ''));
+    return `  ${q.t.toFixed(1)} ms #${pics.indexOf(q)}: ` + out.slice(0, 5).join(' | ');
+  });
+  const L = [...F], row = l => l.slice(0, top).map(([k, v]) => `  ${(v[0] / n).toFixed(3)} ${(v[1] / n).toFixed(3)}  ${k}`).join('\n');
+  return `\n${tag}, by itself / with all it calls, ms a picture\n${row(L.sort((a, b) => b[1][0] - a[1][0]))}\n -- whole\n${row(L.sort((a, b) => b[1][1] - a[1][1]))}\n -- the way down\n${down}\n -- the longest pictures\n${long.join('\n')}`;
+}
+function garbage(tag, P, n, top) {
+  const F = new Map();
+  let all = 0;
+  const name = x => { const c = x.callFrame; return (c.functionName || '()') + ' ' + c.url.split('/').pop() + (c.url ? ':' + (c.lineNumber + 1) : ''); };
+  const walk = (x, up, on) => {
+    const k = name(x);
+    on ||= /^(update game|render render)\./.test(k);
+    if (on && x.selfSize) { all += x.selfSize; const f = F.get(k) || F.set(k, [0, {}]).get(k); f[0] += x.selfSize; f[1][up] = (f[1][up] || 0) + x.selfSize; }
+    for (const c of x.children) walk(c, k, on);
+  };
+  walk(P.head, '', false);
+  return `\n${tag}, garbage in KB a picture: ${(all / 1024 / n).toFixed(0)}\n` + [...F].sort((a, b) => b[1][0] - a[1][0]).slice(0, top).map(([k, v]) => `  ${(v[0] / 1024 / n).toFixed(1).padStart(6)}  ${k}  < ${Object.entries(v[1]).sort((a, b) => b[1] - a[1]).slice(0, 2).map(x => x[0]).join(' | ')}`).join('\n');
+}
+
 async function BUDGET(o) {
+  // to compare two runs number by number (--print) the clock must not have a say: every look at it is a hundredth of a millisecond later than the last
+  if (o.print) { let t = 1000; performance.now = () => (t += 0.01); Date.now = () => 1.7e12 + Math.floor(t); }
   window.FORCE_Q = o.tier;
   Opt.v.q = o.tier;
   Opt.v.shake = 0;
@@ -150,7 +227,7 @@ async function BUDGET(o) {
   };
   const combos = new Map(), combo = (k, a) => {
     const p = Program.cur;
-    if (!p || !p.name) return;
+    if (window.TIMED || !p || !p.name) return; // what the test counts is no part of the script's time
     const f = cur.fb ? fbs.get(cur.fb) || {} : null, out = outs.get(cur.fb) || [36064];
     if (!f) return; // the canvas itself: drawn into behind the title
     const col = out.map(c => (c && f[c] ? f[c][3] : 0)), dep = f[36096] ? f[36096][3] : '';
@@ -260,8 +337,11 @@ async function BUDGET(o) {
       for (const k of 'Player Foe Hide HeroBody HeroCloth Creature Cape'.split(' ')) try { wrap((0, eval)(k).prototype, k); } catch {}
     }
     if (o.spikes) cost = window.COST = new Map();
-    const long = [];
+    const long = [], one = [0], f1 = new Float32Array(1), u1 = new Uint32Array(f1.buffer);
+    let print = 7;
+    const mark = a => { for (let i = 0; i < a.length; i++) { f1[0] = a[i]; print = Math.imul(print ^ u1[0], 16777619); print ^= print >>> 13; } };
     await clockMine();
+    window.TIMED = !o.warm;
     const paces = [];
     for (let i = 0; i < 4; i++) pace();
     if (window.gc) gc();
@@ -274,10 +354,12 @@ async function BUDGET(o) {
       const c = performance.now(), h2 = heap();
       if (cost) { if (c - a > 9 && i > 20) long.push([c - a, i, b - a, [...cost].sort((x, y) => y[1] - x[1]).filter(x => x[1] > (c - a) * 0.2).slice(0, 8).map(([k, v]) => k + ' ' + v.toFixed(0)).join(', ')]); cost.clear(); }
       if (i > 20) { js.push(c - a); up.push(b - a); dr.push(c - b); if (h2 >= h) { made += h2 - h; clean++; } }
-      if (i % 4 === 3) await rest(0);
+      if (o.print) { mark(p.pos); for (const q of p.rig.P) mark(q); for (const f of G.foes) { mark(f.pos); one[0] = f.hp; mark(one); const r = f.rig || f.sk; if (r && r.P) for (const q of r.P) mark(q); } if (i % 60 === 59) row.print = (row.print || '') + (print >>> 0).toString(36) + ' '; }
+      if (o.print) for (let k = 0; k < 40 && (Work.q.length || Work.waiting || World.jobs.size); k++) await rest(1); else if (i % 4 === 3) await rest(0);
       if (i % 30 === 15) paces.push(pace());
     }
     await clockDone();
+    window.TIMED = false;
     row.pace = paces.sort((x, y) => x - y)[paces.length >> 1];
     window.COST = null;
     if (o.spikes) row.long = long.sort((x, y) => y[0] - x[0]).slice(0, 14).map(l => `${l[0].toFixed(0)} ms #${l[1]} (update ${l[2].toFixed(0)}): ${l[3]}`);
@@ -289,7 +371,7 @@ async function BUDGET(o) {
     let calls = 0, asks = 0, sent = 0, touched = 0, passes = 0, moved = 0, dom = 0, fb = null, open = null;
     let this_ = {}, peak = [0, {}];
     const bound = {}, was = {}, F = { 16: [gl.RGBA32F], 8: [gl.RGBA16F], 1: [gl.R8], 2: [gl.R16F, gl.DEPTH_COMPONENT16, gl.RG8] }, bpp = f => { for (const k in F) if (F[k].includes(f)) return +k; return 4; };
-    const W = { calls: {}, asks: {}, touched: {}, passes: {}, 'MB moved': {}, 'thousand pixels': {}, dom: {}, large: {} }, blame = (k, v, id) => o.who && (W[k][id] = (W[k][id] || 0) + v);
+    const W = { calls: {}, asks: {}, sent: {}, touched: {}, passes: {}, 'MB moved': {}, 'thousand pixels': {}, dom: {}, large: {} }, blame = (k, v, id) => o.who && (W[k][id] = (W[k][id] || 0) + v);
     const line = () => (new Error().stack.split('\n').slice(3, 5).map(l => (/([\w$.]+) \(.*\/([\w.]+:\d+)/.exec(l) || /()\/([\w.]+:\d+)/.exec(l) || ['', '', l.trim()]).slice(1).join(' ')).join(' < '));
     const close = () => {
       if (!open || !open.drawn) return void (open = null);
@@ -319,13 +401,20 @@ async function BUDGET(o) {
         else if (k === 'clearBufferfv' && open && !open.drawn && !P.isEnabled.call(gl, gl.SCISSOR_TEST)) { if (a[0] === gl.COLOR) open.loadC = 0; else open.loadD = 0; }
         else if (k === 'invalidateFramebuffer' && open) { const dep = a[1].includes(gl.DEPTH_ATTACHMENT), col = a[1].some(x => x !== gl.DEPTH_ATTACHMENT); if (open.drawn) { if (dep) open.keepD = 0; if (col) open.keepC = 0; } else { if (dep) open.loadD = 0; if (col) open.loadC = 0; } }
         else if (k === 'bindBuffer') bound[a[0]] = a[1];
-        else if (k === 'bufferData') { const b = typeof a[1] === 'number' ? a[1] : a[4] ? a[4] * a[1].BYTES_PER_ELEMENT : a[1] ? a[1].byteLength : 0; size.set(bound[a[0]], b); if (typeof a[1] !== 'number') { sent += b; touched += b; } }
-        else if (k === 'bufferSubData') { sent += a[4] ? a[4] * a[2].BYTES_PER_ELEMENT : a[2].byteLength; const b = size.get(bound[a[0]]) || 0; touched += b; blame('touched', b, line()); if (b > 1e6) blame('large', 1, (b / 1e6).toFixed(1) + ' MB ' + line()); }
-        else if (k === 'texSubImage2D' && a.length > 8) { const b = a[4] * a[5] * (a[7] === gl.FLOAT ? 4 : a[7] === gl.HALF_FLOAT ? 2 : 1) * (a[6] === gl.RGBA ? 4 : a[6] === gl.RG ? 2 : 1); sent += b; touched += b; blame('touched', b, line()); }
-        else if (k === 'texSubImage3D') { const b = a[5] * a[6] * a[7] * (a[8] === gl.RGBA ? 4 : 1); sent += b; touched += b; }
-        else if (k === 'compressedTexSubImage3D' || k === 'compressedTexSubImage2D') { const b = a.find(x => ArrayBuffer.isView(x)).byteLength; sent += b; touched += b; }
+        else if (k === 'bufferData') { const b = typeof a[1] === 'number' ? a[1] : a[4] ? a[4] * a[1].BYTES_PER_ELEMENT : a[1] ? a[1].byteLength : 0; size.set(bound[a[0]], b); if (typeof a[1] !== 'number') { sent += b; touched += b; blame('sent', b, line()); } }
+        else if (k === 'bufferSubData') { const w = a[4] ? a[4] * a[2].BYTES_PER_ELEMENT : a[2].byteLength; sent += w; blame('sent', w, line()); const b = size.get(bound[a[0]]) || 0; touched += b; blame('touched', b, line()); if (b > 1e6) blame('large', 1, (b / 1e6).toFixed(1) + ' MB ' + line()); }
+        else if (k === 'texSubImage2D' && a.length > 8) { const b = a[4] * a[5] * (a[7] === gl.FLOAT ? 4 : a[7] === gl.HALF_FLOAT ? 2 : 1) * (a[6] === gl.RGBA ? 4 : a[6] === gl.RG ? 2 : 1); sent += b; touched += b; blame('sent', b, line()); blame('touched', b, line()); }
+        else if (k === 'texSubImage3D') { const b = a[5] * a[6] * a[7] * (a[8] === gl.RGBA ? 4 : 1); sent += b; touched += b; blame('sent', b, line()); }
+        else if (k === 'compressedTexSubImage3D' || k === 'compressedTexSubImage2D') { const b = a.find(x => ArrayBuffer.isView(x)).byteLength; sent += b; touched += b; blame('sent', b, line()); }
         return was[k] ? was[k].apply(gl, a) : d.value.apply(gl, a);
       };
+    }
+    // what of it is the land's: ground, props, plants, swarms, the far country, the sea's light on them
+    const L = { calls: 0, sent: 0, draws: 0, tris: 0 }, undo = [];
+    for (const [x, ...l] of [[R, 'drawGround', 'stepSea', 'stepGround'], [Undergrowth, 'draw'], [Skyline, 'draw'], [Swarm.prototype, 'fill', 'draw']]) for (const k of l) if (x[k]) {
+      const f = x[k];
+      undo.push(() => (x[k] = f));
+      x[k] = function (...a) { if (L.in) return f.apply(this, a); Program.flush && Program.flush(); const c = calls, s = sent, d = Mesh.calls, t = Mesh.tris; L.in = 1; try { return f.apply(this, a); } finally { L.in = 0; L.calls += calls - c; L.sent += sent - s; L.draws += Mesh.calls - d; L.tris += Mesh.tris - t; } };
     }
     const many = caps.multi && caps.multi.multiDrawElementsWEBGL;
     if (many) caps.multi.multiDrawElementsWEBGL = () => { calls++; if (o.who) blame('calls', 1, 'multiDraw ' + line()); if (open) open.drawn ||= Program.cur.name; combo('drawElements'); };
@@ -345,8 +434,16 @@ async function BUDGET(o) {
       Object.defineProperty(Mesh, 'tris', { get: () => T, set: v => { if (v > T && pass && !by) own(v - T, line()); T = v; } });
       R.tally = function (k, f) { const was = pass; pass = k; rt.call(this, k, f); pass = was; };
       W['draws in the main view, by mesh'] = {};
-      M.draw = function (v, n, l) { const t = T; by++; md.call(this, v, n, l); by--; if (pass === 'main') blame('draws in the main view, by mesh', 1, names.get(this) || (this.patch ? 'ground' : 'other')); own(T - t, (names.get(this) || (this.patch ? 'ground' : 'other')) + ['', ' coarse', ' middle', ' far', ' farthest'][l ? this.has(l) : 0]); };
-      M.squares = function (...a) { const t = T; by++; ms.apply(this, a); by--; own(T - t, 'ground, in squares'); };
+      // by program, and in what state the land is that they belong to (docs/RENDER.md)
+      W['draws of the main view'] = {}; W['thousand triangles by program'] = {};
+      let bs = '';
+      const bo = R.born, dg = R.drawGround;
+      R.born = function (p, b) { bs = !b ? '' : b.out ? ' going' : b.cap < 1 ? ' a sketch' : b.gold ? ' coming, new' : ' coming, back'; return bo.call(this, p, b); };
+      R.drawGround = function (...a) { try { return dg.apply(this, a); } finally { bs = ''; } };
+      undo.push(() => { R.born = bo; R.drawGround = dg; });
+      const prog = n => { if (pass === 'main') { blame('draws of the main view', 1, Program.cur.name + bs); blame('thousand triangles by program', n / 1e3, Program.cur.name + bs); } };
+      M.draw = function (v, n, l) { const t = T; by++; md.call(this, v, n, l); by--; if (pass === 'main') blame('draws in the main view, by mesh', 1, names.get(this) || (this.patch ? 'ground' : 'other')); prog(T - t); own(T - t, (names.get(this) || (this.patch ? 'ground' : 'other')) + ['', ' coarse', ' middle', ' far', ' farthest'][l ? this.has(l) : 0]); };
+      M.squares = function (...a) { const t = T; by++; ms.apply(this, a); by--; if (T > t) prog(T - t); own(T - t, 'ground, in squares'); };
     }
     for (let i = 0; i < Math.min(N, 300); i++) {
       hands();
@@ -358,10 +455,12 @@ async function BUDGET(o) {
       this_ = {};
       add('main', R.cost.main[0]); add('mainD', R.cost.main[1]); add('refl', R.cost.refl[0]); add('reflD', R.cost.refl[1]); add('shadow', R.cost.shadow[0]);
       add('calls', calls); add('asks', asks); add('up', sent); add('touched', touched); add('passes', passes); add('moved', moved); add('dom', dom);
+      for (const k of ['calls', 'sent', 'draws', 'tris']) add('land ' + k, L[k]), (L[k] = 0);
       if (o.who) blame('how far the levels are drawn in (R.thrift; 100: not at all)', R.thrift * 100, 'on average');
       calls = asks = sent = touched = passes = moved = dom = 0;
     }
     mo.disconnect();
+    for (const f of undo.reverse()) f();
     M.draw = md; M.squares = ms; R.tally = rt;
     if (many) caps.multi.multiDrawElementsWEBGL = many;
     for (const k in was) was[k] ? (gl[k] = was[k]) : delete gl[k];

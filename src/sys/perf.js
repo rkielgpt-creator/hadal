@@ -26,6 +26,7 @@ const Perf = {
     fish: false,
     growth: false, // nothing grows on the ground
     land: false, // the ground and what stands on it is not drawn
+    split: false, // land that becomes: what the front has passed is drawn like the rest of it that is still to come
     lights: false, // no lamps of their own
   },
   on: false, // is this picture being timed?

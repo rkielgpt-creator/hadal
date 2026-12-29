@@ -707,12 +707,15 @@ Object.assign(R, {
     // while land is still gathering out of the silt, or going back to it, it hides nothing
     let land = !refl && pre !== 'd';
     if (land) {
-      for (const t of this.tiles.values()) if (t.b && (t.b.out || t.b.cap > 1)) land = false;
+      const open = this._open || (this._open = []);
+      open.length = 0;
+      for (const t of this.tiles.values()) if (t.b && (t.b.out || t.b.cap > 1)) open.push(t);
       Ridge.on = false;
-      if (land && !this.hgtK) Ridge.look(E, this.cam.V, Skyline.wide() + 0.12, this.ground);
+      if (!this.hgtK) Ridge.look(E, this.cam.V, Skyline.wide() + 0.12, this.ground, open);
       land = Ridge.on;
     }
     for (const l of G.values()) l.length = 0;
+    const split = !Perf.off.split; // land behind the front of its becoming goes with the rest
     const put = (s, b) => {
       if (refl && (s.kind === 'terr' || s.noRefl)) return;
       if (!this.vis_(pl, s)) return;
@@ -720,8 +723,9 @@ Object.assign(R, {
       if (s.c) {
         d = max(0, hyp(s.c[0] - E[0], s.c[1] - E[1], s.c[2] - E[2]) - s.rad);
         if (d > (s.far || 1e9)) return;
-        if (b && !b.out && b.r - (hyp(s.c[0] - b.x, s.c[2] - b.z) - s.rad) < -9) return; // still wholly silt
-        if (land && !b && Ridge.hides(s.c[0], s.c[1], s.c[2], s.rad, s.rad, s.rad)) return;
+        if (b && Front.silt(b, s.c[0], s.c[2], s.rad)) return; // still wholly silt
+        if (b && split && Front.home(b, s.c[0], s.c[1] + s.rad, s.c[2], s.rad)) b = null;
+        if (land && Ridge.hides(s.c[0], s.c[1], s.c[2], s.rad, s.rad, s.rad)) return;
       }
       s.d = d;
       s.b = b;
@@ -730,6 +734,13 @@ Object.assign(R, {
         m._at = at;
         m._d = d;
       } else if (d < m._d) m._d = d;
+      // a cluster, or ground in squares, that the front is passing: what is behind it goes in one list, the rest in the other
+      if (b && split && !refl && b.cap > 1 && !b.out && !s.mesh.cut && !s.fringe && (s.mesh.patch ? s.kind === 'terr' : (s.kind === 'inst' || s.kind === 'sway') && Batches.parts(s))) {
+        const n = pre + s.kind + (s.mesh.stone && s.kind !== 'sway' ? 'S' : '');
+        let l = G.get(n);
+        if (!l) G.set(n, (l = []));
+        l.push(s);
+      }
       const cut = !refl && (b || s.mesh.cut || s.fringe || (this.openWorks && d < 4 && s.name === 'works')),
         n = pre + s.kind + (cut ? 'C' : !refl && s.mesh.stone && (s.kind === 'inst' || s.kind === 'terr') ? 'S' : '');
       let l = G.get(n);
@@ -748,7 +759,7 @@ Object.assign(R, {
       const name = PASS[pre][O[i]],
         l = G.get(name);
       if (!l || !l.length) continue;
-      const p = use(this.P[name]);
+      const p = use(this.P[name]), side = refl || !split ? 0 : name.endsWith('C') ? 2 : 1; // 1: only what has settled, 2: only what has not
       if (p.u.uOwn) p.set('uOwn', 1);
       // The kind that comes nearest goes first, so that what it hides is never shaded: phones do not sort that out by themselves.
       // Within a kind the order stays, which keeps neighbours together for Batches.
@@ -764,12 +775,17 @@ Object.assign(R, {
         if (s.m) p.set('uM', s.m);
         const em = s.em === undefined ? 1 : s.em;
         if (em !== le) p.set('uFx', (le = em), 1, 0, 0);
-        if (s.b !== lb) this.born(p, (lb = s.b));
+        const b = side === 1 ? null : s.b;
+        if (b !== lb) this.born(p, (lb = b));
         if (p.u.uRock) p.set('uRock', s.rock === undefined ? 0 : (s.rl = s.rl === undefined ? max(0, LAYERS.indexOf(String(s.rock).toUpperCase())) : s.rl));
         if (p.u.uCoat) this.coat(p, s.coat);
         if (!s.two !== !two) (two = s.two) ? gl.disable(gl.CULL_FACE) : gl.enable(gl.CULL_FACE);
-        if (s.n && !s.b && (s.kind === 'inst' || s.kind === 'sway')) j = Batches.draw(l, j, pl, refl, lk, eye, px, near);
-        else if (s.mesh.patch && !refl) s.mesh.squares(pl, eye, s.b ? 1e9 : Batches.reach(PATCH.off[0], px, Batches.STRAY) * min(1, lk), s.b ? 1e9 : Batches.reach(PATCH.off[1], px, Batches.STRAY) * min(1, lk)); // ground that is still becoming moves with its vertices: the finest of it
+        if (s.n && (split || !b) && (s.kind === 'inst' || s.kind === 'sway')) j = Batches.draw(l, j, pl, refl, lk, eye, px, b ? 0 : near, side);
+        else if (s.mesh.patch && !refl) {
+          const n1 = Batches.reach(PATCH.off[0], px, Batches.STRAY) * min(1, lk), n2 = Batches.reach(PATCH.off[1], px, Batches.STRAY) * min(1, lk);
+          // the front runs from vertex to vertex: near by over the finest ground
+          s.mesh.squares(pl, eye, b ? max(n1, 24) : n1, b ? max(n2, 45) : n2, s.b, split ? side : 0);
+        }
         else Batches.whole(s, refl, lk);
       }
     }
