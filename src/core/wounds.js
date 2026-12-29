@@ -2114,8 +2114,15 @@ const Cuts = {
     const j = this.q[0];
     if (!j) return;
     j.n++;
-    while ((!this.piece() || this.q.length) && Purse.left() > (j.n > 6 || this.q.length > 1 ? -2 : 1));
+    // The picture of a hit has enough to do: the first step comes in the next. Then a millisecond in each, a little more when much is waiting: twenty steps of half a tenth to half a
+    // millisecond, so a limb is off within a fifth of a second even so (the blow stops everything for half of that)
+    if (Wounds.hitT === G.time && j.n < 3) return;
+    const t = performance.now(),
+      most = this.q.length > 3 ? 1.6 : 1;
+    while ((!this.piece() || this.q.length) && performance.now() - t < most && (j.n > 6 || Purse.left() > 0));
+    this.spent = performance.now() - t;
   },
+  spent: 0, // in this picture. What grows out of wounds waits for the next one if this has had its share (Tissue.tend)
   // somebody needs the tools, or the body is about to go: all that is under way at once
   finish() {
     while (this.q.length) this.piece();
@@ -2598,6 +2605,7 @@ const Wounds = {
     }
     const was = this.now;
     this.now = f;
+    this.hitT = G.time;
     this.told = !!best;
     const r = say();
     this.now = was;
@@ -4012,6 +4020,7 @@ const Gore = {
       }
     }
     Soon.step();
+    Cuts.spent = 0;
     Cuts.step();
     Wounds.update(dt);
     Passing.step(dt);

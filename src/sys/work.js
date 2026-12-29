@@ -120,7 +120,8 @@ const Soon = {
     this.q.push(f);
   },
   step() {
-    for (let n = 0; this.q.length && (n === 0 || Purse.left() > 0.6 || this.q.length > 40); n++) {
+    const t = performance.now();
+    for (let n = 0; this.q.length && (n === 0 || (Purse.left() > 0.6 && performance.now() - t < 0.7) || this.q.length > 40); n++) {
       const f = this.q.shift();
       try {
         f();

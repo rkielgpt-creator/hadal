@@ -3034,9 +3034,9 @@ const Tissue = {
   },
   // a step of it, and more as long as the picture has time for it. One that is full already leaves it for the next, three times running at most
   tend() {
-    if (Purse.left() < 0.5 && (this.idle = (this.idle || 0) + 1) < 4) return;
+    if ((Purse.left() < 0.5 || Cuts.spent > 0.5 || Wounds.hitT === G.time) && (this.idle = (this.idle || 0) + 1) < 4) return;
     this.idle = 0;
-    const end = performance.now() + min(R.q < 2 ? 1.2 : 2, Purse.left() * 0.7);
+    const end = performance.now() + min(R.q < 2 ? 0.8 : 1.5, Purse.left() * 0.7);
     do {
       if (!this.job && this.due.length) {
         let b = 0;
