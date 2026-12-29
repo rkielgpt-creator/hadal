@@ -159,6 +159,7 @@ const R = {
     if (this.mips) P.glow = new Program('glow', FSV, FS_GLOW);
     P.grade = new Program('grade', FSV, FS_GRADE, this.mips ? 'GLOWM=1' : '');
     P.fxaa = new Program('fxaa', FSV, FS_FXAA);
+    Marks.init();
     if (this.Q.taa) P.keen = new Program('keen', FSV, FS_KEEN);
     Shared.init();
     this.boneTex = texture({ w: MAXB * 3, h: MAXROW, ifmt: gl.RGBA32F, filter: gl.NEAREST });
@@ -595,7 +596,7 @@ const R = {
           Gore.ground(p);
           if (p === skin || p === skinC || p === P.skinW) p.set('uFrm', 0);
           if (p.u.uRimD) p.set('uRimD', this.rimD).set('uRimC', this.rimC);
-          if (p.u.uPic) p.set('uPic', this.noPic).set('uPicOn', 0);
+          if (p.u.uPic) (p.u.uPicOn ? p.set('uPicOn', 0) : 0), Program.bound[p.u.uPic.slot] || p.set('uPic', this.noPic); // (any picture is good enough for whoever does not look at it)
           if (p.u.uWay) p.set('uWay', this.way);
           p.set('uOwn', p === skin || p === skinC ? 0 : 1).set('uFx', 1, 1, 0, 0).set('uFlash', Z).set('uDis', Z).set('uTint', 1, 1, 1).set('uEmC', 1, 1, 1);
         } else this.share(eye);
@@ -943,6 +944,7 @@ const R = {
     if (this.hisA && !this.noTaa) P.keen.use().set('uC', this.ldr.c).set('uSh', 0.65);
     else P.fxaa.use().set('uC', this.ldr.c).set('uSh', 0.14);
     fsTri();
+    Marks.draw(); // in the same pass: the bars, and what the thumbs hold
     this.steady = 0;
   },
   // where the outline lights stand: behind the subject, one on the side the sea light comes from, a weaker one on the other

@@ -100,3 +100,14 @@ What was done, on the levels of phones:
 What is left, by size: the seven targets the picture is drawn into (37), the marks on the floor (17), the sea's shadow, two maps of 8 MB of which one waits, music (10 to 16), the core sounds (10).
 
 To compare a cheaper picture with the one before: `tools/twins.mjs` draws the same moment twice and says how far apart they are.
+
+## The page
+
+In Safari every change of the page over the canvas is style, layout, paint and compositing in the same turn as the picture. So nothing that moves in play is an element. `src/ui/marks.js` draws the bars of life and breath, the foes' bars, the eyes of those that listen, the needle, both sticks and the glow of a pressed button in one draw at the end of the last pass. The elements `#hp`, `#st`, `.gauge`, `.stk` stay as empty boxes that say where these lie. They are asked once, after `Marks.stale = 1`; set it when something moves them.
+
+- Whatever moves or changes every picture goes into `Marks`. Words and buttons stay in the page and are written only when they are other words.
+- All of the page lies on one sheet (`#sheet`), one layer for the compositor. No `will-change`, no endless animation and no `backdrop-filter` on anything shown in play: each makes a layer of its own. The inscriptions at a fork are the exception.
+- What is `.off` is `visibility:hidden` once it has faded. A new fade names both: `transition:opacity .6s,visibility .6s`.
+- A finger's events write numbers down (`Input.bindTouch`) and neither ask the page nor change it.
+
+`node tests/page.mjs` stages a fight with two thumbs and reads Chrome's trace. It fails when the page changes in a steady fight. Shoal, before and after: 3.63 → 0.02 changes a picture, style to commit 1.64 → 0.38 ms, 20 → 4 layers, 5.2 → 3.0 screens of them.
