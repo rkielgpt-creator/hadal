@@ -736,7 +736,7 @@ const Stains = {
       gl.disable(gl.BLEND);
       gl.disable(gl.SCISSOR_TEST);
       gl.disable(gl.DEPTH_TEST);
-      const I = q.awake > 0.7 ? 4 : 2,
+      const I = q.awake > 0.7 && R.q > 1 ? 4 : 2, // (each is a pass)
         a = q.M / n; // a texel
       for (let i = 0; i < 4; i++) {
         // litres over the round place it wells up in, as millimetres at every step
@@ -857,11 +857,11 @@ const Stains = {
   flush(cx, cz, y = World.ref) {
     if (!this.on || !TEX.cau) return;
     Lying.look();
-    // A phone's card loads and stores the whole of a target for every pass, however little of it is drawn. So there the work goes round in four pictures:
+    // A phone's card loads and stores the whole of a target for every pass, however little of it is drawn. So there the work goes round in six pictures, of which two have nothing to do:
     // the pool that has waited longest runs on, and it and all new marks go into the window, in one pass (1); a patch dries (2); how all of that looks is
-    // worked out, in one pass (3), and its smaller pictures are made (0). Nobody sees blood wait a twentieth of a second
+    // worked out, in one pass (3), and its smaller pictures are made (0). Nobody sees blood wait a tenth of a second
     const calm = R.q < 2,
-      turn = calm ? (this.beat = ((this.beat || 0) + 1) & 3) : -1,
+      turn = calm ? (this.beat = ((this.beat || 0) + 1) % 6) : -1,
       step_ = calm ? 1.6 : 0.8;
     if (calm && !turn && this.stale) this.small();
     if (turn === 3 && this.owed.length) this.settle();
@@ -880,7 +880,7 @@ const Stains = {
     const far = moved || abs(cx - this.c[0]) > S / 2 || abs(cz - this.c[1]) > S / 2,
       nx = far || abs(cx - this.c[0]) > step_ ? Math.round(cx) : this.c[0],
       nz = far || abs(cz - this.c[1]) > step_ ? Math.round(cz) : this.c[1],
-      dt = clamp(G.time - (this.last || 0), 0, calm ? 0.16 : 0.1);
+      dt = clamp(G.time - (this.last || 0), 0, calm ? 0.2 : 0.1);
     if (turn < 0 || turn === 1) this.last = G.time;
     let run = false;
     for (const q of this.slots) if (q.p && q.awake > 0) run = true;
@@ -962,7 +962,7 @@ const Stains = {
       B[2] = B[3] = -1e9;
       this.new_ = 0;
     }
-    if (G.time <= this.wetTill && (!calm || turn === 2)) this.dry();
+    if (G.time <= this.wetTill && (!calm || (turn === 2 && (this.lap = ((this.lap || 0) + 1) % 3) === 0))) this.dry(); // (a phone does a patch every third round: what dries takes most of a minute)
     if (far && calm) {
       this.settle();
       this.small();
@@ -997,7 +997,7 @@ const Stains = {
     const T = this.T,
       x = (i & 7) * T,
       y = (i >> 3) * T,
-      s = min(6, G.time - this.when[i]);
+      s = min(R.q < 2 ? 14 : 6, G.time - this.when[i]);
     if (s < 0.2) return;
     this.when[i] = G.time;
     gl.disable(gl.BLEND);
