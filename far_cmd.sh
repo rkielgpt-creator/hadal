@@ -1,0 +1,5 @@
+export PART=4/6
+# a wide set of the project's own tests, four at a time; prints only what fails. PART=k/n takes a share
+python3 tools/manifest.py > /dev/null; k=${PART%/*}; n=${PART#*/}; unset PART
+L="abbess answer away balance breaks breath camera cape carry cast clearance coup course crossings dares dark dialogue ebb effects fencer ferry fish flail footwork foundry gait gleaner hands heard heft hermit hero_moves hide holds horizon hound hurl journey journey_shoal limbs loads logbook matter meadow moments mourner navigation pacing passing penitent people picture pose_bounds render restless rising seeds shadow_grid silence sisters stance streaming suspects tamsin timing toll traits undergrowth walkers wares wear whirl wild words wounds wrung"
+i=0; for t in $L; do i=$((i+1)); [ $((i % n)) = $((k % n)) ] && [ -f tests/$t.js ] && echo $t; done | xargs -P 4 -I{} bash -c 't0=$SECONDS; if timeout 700 node tools/dry.mjs tests/{}.js --seed 112 > /tmp/w_{}.txt 2>&1; then echo "ok {} $((SECONDS-t0))s"; else echo "FAILED {} $((SECONDS-t0))s: $(grep -iE "error|fail|assert|expected|not ok" /tmp/w_{}.txt | head -2 | cut -c1-220 | tr "\n" "|")"; fi'

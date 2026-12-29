@@ -1,0 +1,16 @@
+# Game data, scripts and the service worker must be copied byte for byte.
+# Only the offline download uses Liquid includes.
+plugins: []
+exclude:
+  - src
+  - tools
+  - platform
+  - tests
+  - dev.html
+  - README.md
+  - docs/CHANGES.md
+  - docs/RELEASE.md
+  - build
+  - dist
+  - site
+  - single
