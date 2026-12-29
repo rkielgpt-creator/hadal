@@ -98,3 +98,4 @@ Asks that wait for the card, in 540 counted pictures of a fight: `fenceSync` 3 t
 - 23:37 Gauge: the fight bench (`?bench=fight`, `tests/fight_bench.mjs`), gates for blood, pieces, shadows, mirror, minds, cloth; the build mended (it stopped since perf.js leads the scripts).
 - 23:38 Rend: a cut is rehearsed as a creature comes near, not at the first blow; passes of a fight held at 16.5 / 22.
 - 23:44 Gauge: a chorister asked for its light before its first step broke the picture off in kelp and vents (a foe out of sight begins at half rate): guarded.
+- 00:55 Chime: sound in a fight (`tests/sound_cost.mjs`, clock of a millionth, mean / 99th of a hundred): shoal 0.28 / 2.2 → 0.17 / 0.9, kelp 0.44 / 4.2 → 0.17 / 0.9, parish 0.41 / 3.6 → 0.19 / 1.0, vents 0.42 / 3.6 → 0.18 / 0.8 ms; nodes made a second 170 to 190 → 63 to 78. A change of room no longer takes 10 ms (22 in WebKit) for its echo: they are made in the dark. Two hundred sounds mix as before to −55 dB.
