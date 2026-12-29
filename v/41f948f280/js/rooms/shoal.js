@@ -1,0 +1,370 @@
+
+const Shoal = {
+  stage: undefined,
+  arena: false,
+  parting: false,
+  silent: false,
+  met: false,
+  fight: false,
+  GATE: 71.2,
+
+  enter() {
+    Object.assign(this, { stage: undefined, arena: false, parting: false, fight: false, met: !!G.did.met, passed: false });
+    this.silent = !!G.slain.hermit;
+    this.beyond = false;
+    this.jaw = null;
+    this.gateway();
+
+    const put = (key, id, o) => G.spawnFoe(id, { key, once: true, ...o });
+    this.c1 = put('c1', 'chorister', { x: 1.7, z: 18.5, sleep: 1, trig: 8.0, only: 'reap', slow: 1.5, hp: 88, maxHp: 88 });
+
+    this.c2 = put('c2', 'chorister', { part: 'tenor', x: -1.3, z: 34.5 });
+    this.c3 = put('c3', 'chorister', { part: 'treble', x: 2, z: 41 });
+    this.c4 = put('c4', 'chorister', { part: 'bass', x: -1.6, z: 43.5 });
+    this.hermit = put('hermit', 'hermit', { x: 0, z: 55.5 });
+    this.ondrel = put('ondrel', 'abbess', { x: 0, z: 96 });
+    const lamp = z => World.statics.filter(s => s.name === 'beacon').reduce((m, s) => (!m || abs(s.c[2] - z) < abs(m.c[2] - z) ? s : m), null);
+    G.addBeacon({ id: 'shoal.first', name: 'The first fathom', p: [0.62, 0.26, 3.5], s: lamp(3.5), at: { p: [0, 0, 1.2], yaw: 0, cam: 0 } });
+    this.last = G.addBeacon({
+      id: 'shoal.bell',
+      name: 'Under the silent bell',
+      p: [-3.9, World.height(-3.9, 66) + 0.02, 66],
+      s: lamp(66),
+      at: { p: [-2.4, 0, 64.2], yaw: 0.55, cam: 0.35 },
+    });
+    this.gate = { k: 0, m: m4trs([0, 0, 72], Q()), r0: 5.3, r1: 0, h: 6.8, c: [0.24, 0.62, 0.68], t: 0, keep: true, a: 1 };
+    FX.surf.push(this.gate);
+    G.offer({
+      p: [0, 0, 70.6],
+      over: 1,
+      near: p => abs(p.pos[2] - 70.6) < 1.7 && abs(p.pos[0]) < 2.6 && p.pos[2] < 72.4,
+      text: () => (!G.slain.ondrel && this.last.on && !this.arena && !this.fight ? 'Part the water' : null),
+      run: () => this.pass(),
+      face: false,
+    });
+    this.off = [Bus.on('kill', e => this.killed(e.foe)), Bus.on('boss', e => this.great(e))];
+    this.off.push(this.ward());
+    this.bounds();
+  },
+  leave() {
+    for (const f of this.off || []) f();
+    this.off = null;
+    this.c1 = this.c2 = this.c3 = this.c4 = this.hermit = this.ondrel = null;
+  },
+  start: () => ({ p: [0, 0, 1.2], yaw: 0, cam: 0 }),
+  place() {
+    return this.silent ? 'Under the silent bell' : 'Shoal of the First Fathom';
+  },
+  busy() {
+    return (this.arena && !this.down('ondrel')) || this.parting || this.fight;
+  },
+
+  again() {
+    this.arena = this.parting = this.fight = false;
+    this.bounds();
+  },
+  load() {
+    this.stage = 0;
+  },
+  save: () => ({}),
+  resumed() {
+    if (this.down('ondrel') && !this.beyond) this.pointOut();
+  },
+
+  up(k) {
+    return !!(this[k] && G.awake(this[k].foe));
+  },
+  down(k) {
+    return !this[k] || this[k].dead;
+  },
+
+
+  placed() {
+    const [x, , z] = G.player.pos;
+    this.beyond = !!World.realm && (World.at(x, z)?.id > 0 || z > 114);
+    this.stage = 0;
+    this.arena = this.fight = this.parting = false;
+    this.bounds();
+  },
+
+
+  gateway() {
+    const door = World.baseNode?.doors[0], v = World.realm?.v || 1;
+    if (!door || (this.jaw && this.jaw.v === v)) return;
+    const was = this.jaw, k = v === 2 ? 6.5 : 0;
+    this.jaw = G.addCurtain({ p: [door.ex + door.ux * k, door.y + k * 0.2, door.ez + door.uz * k], yaw: door.yaw, w: v === 2 ? 7.5 : door.w + 1, manual: true, v });
+    if (was) this.jaw.shut(was.closed), was.remove();
+  },
+  bounds() {
+    this.gateway();
+
+    const free = this.goesOn && this.down('ondrel');
+    G.zMax = free || this.beyond ? 1e9 : this.arena || this.parting ? 111 : this.silent ? this.GATE : 64.6;
+
+
+    if (this.jaw) this.jaw.shut(this.beyond && !free);
+    if (this.arena) this.sill = clamp(G.player.pos[2], this.sill || 72.5, 77.5);
+    else this.sill = 0;
+    G.zMin = free || this.beyond ? -1e9 : this.arena ? this.sill : -4.5;
+  },
+  tick(dt) {
+    const p = G.player;
+    this.gateK = damp(this.gateK === undefined ? 1 : this.gateK, G.slain.ondrel ? 0 : this.parting ? 0.15 : 1, 3, dt);
+    this.gate.a = this.gateK * G.parted((this.mouth = this.mouth || { p: [0, 0, 72], nx: 0, nz: 1, w: 2.4 }), dt);
+    if (G.mode !== 'play') return;
+    this.bounds();
+    if (!this.beyond && this.stage === 0 && p.pos[2] > 26 && !G.did.lv) {
+      G.did.lv = 1;
+      G.leviathan(p.pos[0] + 34, p.pos[2] + 26, 0.2, 1.15, 8, 22);
+      G.shake(0.2);
+    }
+  },
+  pace: 7,
+
+  mood(l) {
+    if (G.wide()) return;
+    const b = this.ondrel && this.ondrel.foe,
+      k = b ? b.p2 * (1 - (b.disv || 0)) : 0,
+      dis = b ? (b.dead ? smooth(3, 7, b.deadT) : 0) : this.down('ondrel') ? 1 : 0,
+      m = smooth(73, 80, G.player.pos[2]) * (1 - dis);
+    l.LC = vlerp(vlerp(l.LC, [2.9, 1.35, 1.45], k), [3.6, 4.6, 4.2], dis);
+    l.fogA = vlerp(l.fogA, [0.01, 0.0044, 0.007], k);
+    l.fogB = vlerp(vlerp(l.fogB, [0.072, 0.021, 0.028], k), [0.045, 0.125, 0.125], dis);
+    l.ringC = vlerp(l.ringC, [1.25, 0.16, 0.14], k);
+    l.ambU = vlerp(l.ambU, [0.2, 0.115, 0.135], k);
+    l.god = lerp(l.god, 1.5, dis);
+    if (m > 0) {
+      l.LC = vmul(l.LC, lerp(1, 0.74, m));
+      l.fogB = vmul(l.fogB, lerp(1, 0.38, m));
+      l.fogD = lerp(l.fogD, 0.0165, m);
+      l.fogA = vmul(l.fogA, lerp(1, 0.62, m));
+      l.ambU = vmul(l.ambU, lerp(1, 0.6, m));
+      l.god *= lerp(1, 1.25, m);
+    }
+  },
+
+  killed(f) {
+    if (f.spot === this.hermit) {
+      this.silent = true;
+      Scenes.ends(f).then(() => {
+        UI.banner('The bell is silent', 3.2);
+        Snd.music('explore');
+        Snd.play('felled', {});
+      });
+    }
+    if (f.spot === this.ondrel) this.ended(f);
+  },
+  great({ foe, phase }) {
+    if (foe.spot === this.hermit && phase === 'start') Snd.music('hermit');
+    if (foe.spot === this.ondrel && phase === 'phase') this.turned(foe);
+  },
+
+  title() {
+    const p = G.player;
+    p.reset([0, 0, 0.9], 0, 'kneel');
+    p.pos[2] = 0.9;
+    G.cam.yaw = 0;
+    G.cine = {
+      t: 0,
+      d: 1e9,
+      f: t => {
+        const a = sin(t * 0.06) * 0.34 - 0.12,
+          D = 5.0 + 0.5 * sin(t * 0.09),
+          asp = Stage.w / Stage.h;
+        return asp < 1
+          ? { p: [sin(a) * -5.6, 0.95 + 0.1 * sin(t * 0.11), 0.9 - cos(a) * 5.6], l: [sin(a) * 0.4, 2.28, 4.5], f: 0.86, pk: 1.32 }
+          : { p: [sin(a) * -D + 0.5, 0.78 + 0.12 * sin(t * 0.11), 0.9 - cos(a) * D], l: [1.35, 2.25, 4.2], f: 0.84, dof: 0.35, dd: 5.5 };
+      },
+    };
+    G.leviathan(48, 40, 0.25, 1.05, 5.5, 30);
+  },
+
+  open() {
+    Scenes.play('shoal.open').then(() => {
+      this.stage = 0;
+      Opt.set('risen', 1);
+    });
+  },
+
+  pass() {
+    const p = G.player,
+      a = p.pos.slice(),
+      first = !this.met;
+    G.cut = true;
+    this.parting = true;
+    this.arena = false;
+    this.bounds();
+    UI.bars(true);
+    G.unlock();
+    Snd.play('part', {});
+    G.auto = { m: 0, y: 0 };
+    p.turnTowards(0, 0.5);
+    for (let i = 0; i < 26; i++)
+      FX.add({
+        p: [rnd(-1.6, 1.6), rnd(0.2, 4), 72],
+        v: [rnd(-1, 1), rnd(1, 5), rnd(-1, 1)],
+        t: 3,
+        s: rnd(0.01, 0.03),
+        c: [0.3, 0.7, 0.75],
+        l: 1.4,
+        g: 2,
+        d: 0.8,
+      });
+    G.after(0.35, () => {
+      G.auto = { m: 0.5, y: yawOf(p.pos, [0, 0, 80]) };
+    });
+    G.cine = {
+      t: 0,
+      d: first ? 3.4 : 2.9,
+      out: first ? 0 : 1.1,
+      f: t => {
+        if (first && t > 1.15) return this.steps(t);
+        const z = lerp(a[2] - 2.2, 76.5, smooth(0, 2.9, t));
+        return {
+          p: [lerp(1.6, 2.2, t / 3), 1.5, lerp(a[2] - 3.0, 74.2, smooth(0.2, 2.9, t))],
+          l: [0, 1.7 + smooth(1.4, 2.9, t) * 2.0, z + 5],
+          f: 0.84,
+        };
+      },
+      end: () => {
+        this.parting = false;
+        G.auto = null;
+        this.arena = true;
+        G.cam.yaw = 0;
+        this.meet(first);
+      },
+    };
+  },
+
+  meet(first) {
+    const b = this.ondrel.foe;
+    if (!b) {
+      G.after(0.25, () => this.meet(first));
+      return;
+    }
+    first ? this.intro(b) : this.begin(b, true);
+  },
+  begin(b, again) {
+    G.cut = false;
+    UI.bars(false);
+    UI.hud(true);
+    if (again) {
+      b.pos = [0, 0, 99];
+      b.yaw = PI;
+      b.intro();
+      b.ct = 4.4;
+      b.y = 0.4;
+      Snd.music('boss');
+    }
+    this.fight = true;
+    if (b.state === 'intro' && !again) {
+      b.set('hunt');
+      b.y = 0;
+      b.cool = 1.4;
+      b.blend.switch(4);
+    }
+    G.cam.yaw = yawOf(G.player.pos, b.pos);
+    this.arena = true;
+    G.bossBegin(b);
+    G.lockOn(b);
+    if (!again) UI.hintOnce('boss', 6);
+  },
+
+  turned(b) {
+    const p = G.player;
+    G.cut = true;
+    UI.bars(true);
+    G.unlock();
+    p.inv = 9;
+    if (p.state !== 'move' && !p.dead) p.stop(8);
+    Snd.music('hush');
+    Snd.play('abbessCry', { v: 0.9, r: 0.8 });
+    const y = yawOf(b.pos, p.pos);
+    G.after(1.8, () => G.leviathan(b.pos[0] + 34, b.pos[2] + 10, 0.15, 1.35, 10, 18));
+    G.after(2.95, () => Snd.music('boss2'));
+    G.after(4.6, () => {
+      p.healT = max(p.healT || 0, min(45, p.maxHp - p.hp));
+      p.flask = min(p.maxFlask, p.flask + 1);
+      UI.healPulse();
+      FX.embers(p.body.flame || p.pos, 26, 2);
+    });
+    const s0 = G.lastCam;
+    G.cine = {
+      t: 0,
+      d: 6.6,
+      out: 1.3,
+      f: t => {
+        const u = smooth(0, 1.0, t),
+          v = smooth(3.55, 4.35, t),
+          f = [sin(y), 0, cos(y)],
+          s = [cos(y), 0, -sin(y)],
+          H = b.rig.P[5],
+          tl = Stage.w < Stage.h,
+          c = vadd(
+            vadd(b.pos, vmul(f, lerp(3.2, 2.5, smooth(0.6, 2.9, t)) + 0.5 * smooth(2.95, 3.2, t) + (tl ? 0.9 : 0))),
+            vmul(s, tl ? -0.45 : 0.55),
+          ),
+          w = vadd(vadd(b.pos, vmul(f, 9.5)), vmul(s, -1.6));
+        return {
+          p: vlerp(s0.pos, vlerp([c[0], H[1] - 0.62, c[2]], [w[0], 1.1, w[2]], v), u),
+          l: vlerp(s0.look, vlerp([H[0], H[1] - 0.02, H[2]], [b.pos[0], 3.9, b.pos[2]], v), u),
+          f: lerp(0.62, 0.86, v),
+          dof: (1 - v) * 0.7,
+          dd: 3.2,
+          pk: 1.3,
+        };
+      },
+      end: () => {
+        G.cut = false;
+        UI.bars(false);
+        UI.hud(true);
+        if (!p.dead) G.lockOn(b);
+      },
+    };
+  },
+
+  get goesOn() {
+    return !!World.realm && !!Rooms.defs['shoal.past'];
+  },
+  pointOut() {
+    UI.note({ title: 'Beyond the Jaw', text: 'The road goes on through the broken jawbone, on the far right of Ondrel\u2019s house. Follow the lamps.', secs: 9 });
+  },
+  onward() {
+    this.arena = false;
+    this.bounds();
+    G.frame(false);
+    this.pointOut();
+    G.player.inv = 1;
+    Snd.music('explore');
+    Bus.emit('onward', { region: 'shoal' });
+  },
+
+  ended(b) {
+    G.player.inv = 99;
+    G.later.length = 0;
+    this.fight = false;
+    G.slowmo(0.25, 1.2);
+    Scenes.ends(b).then(() => {
+      if (G.region !== 'shoal') return;
+      UI.victory('The Abbess sleeps');
+      Snd.play('felled', { v: 1.2 });
+      this.goesOn ? this.onward() : G.finish();
+    });
+  },
+
+  ward() {
+    const L = [[], []];
+    for (const [r, step] of [[18.4, 1.32], [21.1, 1.7]])
+      for (let a = 0, i = 0; a < TAU; a += step / r, i++) {
+        const j = hash1(a * 31 + r), k = hash1(a * 17 + 3 * r), b = a + (j - 0.5) * 0.02, x = sin(b) * (r + 0.4 * k), z = 95 + cos(b) * (r + 0.4 * k), y = World.old.height.call(World, x, z);
+
+        if (abs(wrapA(a - PI)) < 0.34 || abs(wrapA(a - 0.6)) < 0.3 || j < 0.12 || y > 0.4) continue;
+        const h = d => World.old.height.call(World, x + sin(b) * d, z + cos(b) * d);
+        if (abs(h(0.8) - h(-0.8)) > 0.22 || World.solids.some(q => hypot(q[0] - x, q[1] - z) < q[2] + 0.75)) continue;
+        L[k < 0.55 ? 0 : 1].push([x, max(y, -0.09) - 0.015, z, b + (k - 0.5) * 0.14, 0.92 + 0.14 * j]);
+      }
+    const off = ['A', 'B'].map((k, i) => Things.lay('sty_sleeper' + k, L[i], { lod: 5.5, far: 46 }));
+    return () => off.forEach(f => f());
+  },
+};
+Regions.defs.shoal.script = Shoal;

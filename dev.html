@@ -1,0 +1,4 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Hadal (dev)</title><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><link rel="stylesheet" href="src/ui/style.css"></head><body>
+<div id="stage"><canvas id="c" tabindex="0"></canvas></div><div id="load" class="lay"><p>Lowering the line</p><i><b></b></i></div>
+<script>window.DEV=1;{const x=new XMLHttpRequest();x.open('GET','src/manifest.json',false);x.send();for(const s of JSON.parse(x.responseText).scripts)document.write('<script src="src/'+s+'.js"><\/script>');}</script>
+<script>if(!location.search.includes('manual'))App.start();else window.MANUAL=1;</script></body></html>
