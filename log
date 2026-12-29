@@ -1,0 +1,37 @@
+scene        main k   draws  mirror k  draws   shadow k  calls    asks     up KB    land k   draws   calls    KB     touched   passes  moved MB  dom      script ms      upd+draw  made KB
+open:walk    100/106  70/80  2.8/12    8.3/36  19/21     517/713  0.0/0.0  115/376  92/263   72/127  210/350  48/83  293/532   12/15   34/65     0.0/4.0  7.1/22.5/32.9  3.9+2.7   577    
+shoal:walk   129/181  50/80  12/31     14/40   28/29     505/688  0.0/2.0  133/366  99/337   47/91   110/173  25/47  394/1813  13/18   39/70     1.1/5.0  5.3/19.0/36.0  3.1+2.0   637    
+shoal:fight  190/199  80/85  18/38     20/40   22/23     782/927  0.1/3.0  229/463  106/127  81/100  165/202  42/54  537/2219  14/19   41/54     1.0/3.0  7.5/21.7/28.7  4.3+3.1   878    
+kelp:fight   171/182  69/76  14/32     25/53   23/24     831/988  0.1/3.0  196/442  87/240   64/104  136/189  22/42  464/2085  14/19   41/54     1.4/3.0  7.4/21.4/29.7  4.5+2.6   912    
+this machine: 1.9 1.7 1.4 1.4 times the usual one's time
+open:walk, the longest
+  33 ms #133 (update 26): G.update 26, Tissue.tend 9, Tissue.step 9, FX.step 9, G.camera 9, G.bank 9, R.render 7
+  25 ms #109 (update 9): R.render 16, G.update 9, G.atmos 6
+  24 ms #136 (update 17): G.update 17, Bus.emit 8, R.render 8, R.drawScene 6, R.tally 6, Player.update 6, HeroBody.frame 6, Player.present 6
+  23 ms #544 (update 17): G.update 17, UI.needle 10, UI.update 10, R.render 6, R.drawScene 5, R.tally 5
+  23 ms #120 (update 17): G.update 17, Tissue.step 9, FX.step 9, Tissue.tend 9, R.render 6, Bus.emit 6
+  23 ms #244 (update 12): G.update 12, R.render 11, Spill.all 6, Spill.early 6, Spill.gather 6, Spill.sees 6, Spill.fill 6, Player.update 6
+--
+shoal:walk, the longest
+  36 ms #277 (update 31): G.update 31, Bus.emit 27
+  33 ms #32 (update 12): R.render 21, G.update 12, R.track 8
+  25 ms #562 (update 19): G.update 19, G.stepFoes 8, Creature.update 8, R.render 5
+  23 ms #54 (update 9): R.render 15, G.update 9, Player.update 7, Player.present 7, HeroBody.frame 6, HeroBody.swingLamp 6, ShadowGrid.plan 6, ShadowGrid.mark 5
+  20 ms #52 (update 12): G.update 12, R.render 8, R.drawScene 7, R.tally 7, Creature.update 6, G.stepFoes 6, R.drawGround 5, Player.update 4
+  19 ms #134 (update 6): R.render 13, R.drawScene 7, R.tally 7, G.update 6
+--
+shoal:fight, the longest
+  29 ms #316 (update 19): G.update 19, R.render 9, R.tally 7, R.drawScene 7, FX.step 7
+  26 ms #162 (update 20): G.update 20, FX.step 11, R.render 7, Player.update 6
+  24 ms #287 (update 16): G.update 16, FX.step 9, R.render 8, Tissue.step 8, Tissue.tend 7, R.drawScene 5, R.tally 5
+  24 ms #165 (update 18): G.update 18, FX.step 8, R.render 6, G.stepFoes 6, Creature.update 5
+  23 ms #307 (update 19): G.update 19, G.stepFoes 14, Creature.update 14
+  22 ms #300 (update 9): R.render 13, G.update 9, R.tally 7, R.drawScene 7, R.drawGround 6, R.mirror 6, G.stepFoes 5
+--
+kelp:fight, the longest
+  30 ms #148 (update 22): G.update 22, Player.update 14, Player.strike 13, Player.events 13, Player.runClip 13, Wounds.hurt 12, Wounds.begin 9, R.render 8
+  29 ms #220 (update 21): G.update 21, FX.step 12, Stains.flush 10, Lying.look 9, Stains.floor 9, R.render 8, G.stepFoes 7, Creature.update 7
+  28 ms #216 (update 19): G.update 19, R.render 9, G.stepFoes 9, Creature.update 8, FX.step 8, Tissue.step 7, Tissue.tend 6, Creature.bite 6
+  24 ms #215 (update 15): G.update 15, R.render 10, R.tally 9, R.drawScene 8, FX.step 6, Wounds.update 6
+  23 ms #291 (update 17): G.update 17, Player.update 7, Player.strike 6, Player.events 6, Player.runClip 6, FX.step 6, Wounds.hurt 6, R.render 6
+  21 ms #166 (update 15): G.update 15, R.render 7, G.stepFoes 5, FX.step 5, Creature.update 5, Tissue.tend 5, Tissue.step 5
