@@ -65,12 +65,14 @@ const MADE_OF = {
 const GoreTable = {
   d: new Float32Array(GORE_W * GORE_H * 4),
   lo: 0,
-  hi: GORE_H, // lines changed since the last upload
+  hi: GORE_H, // lines changed since the last upload lie between these two
+  new_: new Uint8Array(GORE_H).fill(1), // and these are they
   next: GORE_LINES + 1,
   used: new Uint8Array(GORE_LINES),
   rows: {},
   tex: null,
   touch(r) {
+    this.new_[r] = 1;
     if (r < this.lo) this.lo = r;
     if (r >= this.hi) this.hi = r + 1;
   },
@@ -145,12 +147,19 @@ const GoreTable = {
       this.tex = texture({ w: GORE_W, h: GORE_H, ifmt: gl.RGBA32F, filter: gl.NEAREST });
       this.lo = 0;
       this.hi = GORE_H;
+      this.new_.fill(1);
     }
     if (this.hi > this.lo) {
       gl.activeTexture(gl.TEXTURE15);
       gl.bindTexture(gl.TEXTURE_2D, this.tex.t);
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, this.lo, GORE_W, this.hi - this.lo, gl.RGBA, gl.FLOAT, this.d, this.lo * GORE_W * 4);
+      for (let r = this.lo; r < this.hi; r++) {
+        if (!this.new_[r]) continue;
+        let e = r;
+        while (e < this.hi && this.new_[e]) this.new_[e++] = 0;
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, r, GORE_W, e - r, gl.RGBA, gl.FLOAT, this.d, r * GORE_W * 4);
+        r = e;
+      }
       this.lo = GORE_H;
       this.hi = 0;
     }
@@ -865,11 +874,41 @@ class Hide {
     if (b > this.v1) this.v1 = b;
   }
   flush() {
-    if (this.v1 <= this.v0) return;
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.vb);
-    gl.bufferSubData(gl.ARRAY_BUFFER, this.v0 * 8, this.dm, this.v0 * 8, (this.v1 - this.v0) * 8);
+    if (this.v1 <= this.v0 || R.frame - (this.sentAt || -9) < 4) return;
+    this.sentAt = R.frame;
+    const A = this.dm,
+      at = A.byteOffset,
+      a = this.v0 * 2,
+      b = min(A.byteLength >> 2, this.v1 * 2);
     this.v0 = 1e9;
     this.v1 = 0;
+    if (!this.now_ || this.now_.buffer !== A.buffer) {
+      this.now_ = new Uint32Array(A.buffer, at, A.byteLength >> 2);
+      this.was_ = null;
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.vb);
+    if (!this.was_) {
+      this.was_ = this.now_.slice();
+      return void gl.bufferSubData(gl.ARRAY_BUFFER, 0, A);
+    }
+    // in steps of 1 KB; stretches that lie nearly side by side go as one
+    const N = this.now_,
+      O = this.was_;
+    let from = -1,
+      to = -1,
+      n = 0;
+    const go = () => (n++, gl.bufferSubData(gl.ARRAY_BUFFER, from * 4, N, from, to - from));
+    for (let i = a & ~255; i < b; i += 256) {
+      const e = min(N.length, i + 256);
+      let k = i;
+      while (k < e && N[k] === O[k]) k++;
+      if (k === e) continue;
+      for (; k < e; k++) O[k] = N[k];
+      if (from >= 0 && i - to > (n < 4 ? 1024 : 1e9)) (go(), (from = i));
+      else if (from < 0) from = i;
+      to = e;
+    }
+    if (from >= 0) go();
   }
   // the renderer calls these two
   bind(p) {
@@ -1422,7 +1461,15 @@ class Wound {
       this.set_ = true;
       pressWound(this.h, this);
     }
-    if (ch) this.write();
+    if (ch) this.owes = true;
+    if (!this.owes) return;
+    if (this.gape === 1 && this.gv === 0 && this.set_) {
+      const beat = this.age < 5 || this.heat > 0 ? 9 : 2,
+        t = G.time * beat + this.h.line * 0.37;
+      if (floor(t) === floor(t - dt * beat)) return;
+    }
+    this.owes = false;
+    this.write();
   }
   // which way is down, as this bone sees it
   fall(k) {
@@ -2067,8 +2114,15 @@ const Cuts = {
     const j = this.q[0];
     if (!j) return;
     j.n++;
-    while ((!this.piece() || this.q.length) && Purse.left() > (j.n > 6 || this.q.length > 1 ? -2 : 1));
+    // The picture of a hit has enough to do: the first step comes in the next. Then a millisecond in each, a little more when much is waiting: twenty steps of half a tenth to half a
+    // millisecond, so a limb is off within a fifth of a second even so (the blow stops everything for half of that)
+    if (Wounds.hitT === G.time && j.n < 3) return;
+    const t = performance.now(),
+      most = this.q.length > 3 ? 1.6 : 1;
+    while ((!this.piece() || this.q.length) && performance.now() - t < most && (j.n > 6 || Purse.left() > 0));
+    this.spent = performance.now() - t;
   },
+  spent: 0, // in this picture. What grows out of wounds waits for the next one if this has had its share (Tissue.tend)
   // somebody needs the tools, or the body is about to go: all that is under way at once
   finish() {
     while (this.q.length) this.piece();
@@ -2551,6 +2605,7 @@ const Wounds = {
     }
     const was = this.now;
     this.now = f;
+    this.hitT = G.time;
     this.told = !!best;
     const r = say();
     this.now = was;
@@ -3965,6 +4020,7 @@ const Gore = {
       }
     }
     Soon.step();
+    Cuts.spent = 0;
     Cuts.step();
     Wounds.update(dt);
     Passing.step(dt);
