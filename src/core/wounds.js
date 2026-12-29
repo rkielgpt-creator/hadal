@@ -842,7 +842,7 @@ class Hide {
     this.bruise = def.bruise || [0.62, 0.5, 0.55];
     this.dm = null;
     this.gone = null;
-    this.k = this.k2 = this.k4 = 0;
+    this.k = this.k2 = this.k4 = this.k5 = 0;
     this.v0 = 1e9;
     this.v1 = 0;
   }
@@ -926,10 +926,11 @@ class Hide {
       // something has come off: its own list of triangles
       const l = lod && this.k2,
         far = l && lod > 1 && this.k4,
-        k = far || (l ? this.k2 : this.k);
+        last = far && lod > 3 && this.k5, // (the mirror's: Carve.trim)
+        k = last || far || (l ? this.k2 : this.k);
       gl.bindVertexArray(l ? this.cut2 : this.cut);
       Mesh.tris += k / 3;
-      gl.drawElements(gl.TRIANGLES, k, this.mesh.itype, far ? this.k2 * (this.mesh.itype === gl.UNSIGNED_INT ? 4 : 2) : 0);
+      gl.drawElements(gl.TRIANGLES, k, this.mesh.itype, (last ? this.k2 + this.k4 : far ? this.k2 : 0) * (this.mesh.itype === gl.UNSIGNED_INT ? 4 : 2));
       if (lod > 2) return; // a shadow and the mirror do without the inside of a stump
       if (this.extra) this.open_();
       return;
