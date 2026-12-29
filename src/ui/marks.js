@@ -19,8 +19,8 @@ class Plate {
     $('#plates').appendChild(this.el);
   }
   size(w, h) {
-    w = ceil(w);
-    h = ceil(h);
+    w = Math.ceil(w);
+    h = Math.ceil(h);
     const d = Marks.dpr;
     if (this.w === w && this.h === h && this.d === d) return;
     this.w = w;
@@ -295,7 +295,7 @@ const Marks = {
         if (!e) {
           if (K.size > 12) K.clear();
           e = document.createElement('canvas');
-          e.width = e.height = ceil(2 * h * d);
+          e.width = e.height = Math.ceil(2 * h * d);
           const x = e.getContext('2d');
           x.scale(d, d);
           x.translate(h, h);
