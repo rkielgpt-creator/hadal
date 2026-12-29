@@ -1120,9 +1120,18 @@ const TisBuf = {
     this.s[o * 2 + 31] = pv;
   },
   // the vertices from v0 on go to the card
+  lo: 1e9,
+  hi: 0,
   send(v0, n) {
+    this.lo = min(this.lo, v0);
+    this.hi = max(this.hi, v0 + n);
+  },
+  flush() {
+    if (this.hi <= this.lo) return;
     gl.bindBuffer(gl.ARRAY_BUFFER, Tissue.vb);
-    gl.bufferSubData(gl.ARRAY_BUFFER, v0 * TIS_VW * 4, this.u, v0 * TIS_VW, n * TIS_VW);
+    gl.bufferSubData(gl.ARRAY_BUFFER, this.lo * TIS_VW * 4, this.u, this.lo * TIS_VW, (this.hi - this.lo) * TIS_VW);
+    this.lo = 1e9;
+    this.hi = 0;
   },
 };
 // ───── a sheet that hangs by one edge: a flap of hide, a petal of burst skin, a strip of cloth. Knots in rows: row 0 lies under whole skin a little way back
@@ -3025,9 +3034,9 @@ const Tissue = {
   },
   // a step of it, and more as long as the picture has time for it. One that is full already leaves it for the next, three times running at most
   tend() {
-    if (Purse.left() < 0.5 && (this.idle = (this.idle || 0) + 1) < 4) return;
+    if ((Purse.left() < 0.5 || Cuts.spent > 0.5 || Wounds.hitT === G.time) && (this.idle = (this.idle || 0) + 1) < 4) return;
     this.idle = 0;
-    const end = performance.now() + min(R.q < 2 ? 1.2 : 2, Purse.left() * 0.7);
+    const end = performance.now() + min(R.q < 2 ? 0.8 : 1.5, Purse.left() * 0.7);
     do {
       if (!this.job && this.due.length) {
         let b = 0;
@@ -3272,11 +3281,28 @@ const Tissue = {
       this.index();
       gl.bindVertexArray(null);
     }
+    TisBuf.flush();
     if (!this.groups.length) return;
     gl.activeTexture(gl.TEXTURE15);
     gl.bindTexture(gl.TEXTURE_2D, this.tex.t);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TIS_CW, top, gl.RGBA, gl.FLOAT, C, 0);
+    // only the rows that are not as the card has them: what lies still, or is free, costs nothing. A few rows between two that changed go with them
+    const W = TIS_CW * 4,
+      O = TisBuf.had || (TisBuf.had = new Float32Array(C.length).fill(NaN));
+    let from = -1,
+      to = -1;
+    const go = () => gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, from, TIS_CW, to - from, gl.RGBA, gl.FLOAT, C, from * W);
+    for (let r = 0; r < top; r++) {
+      const e = r * W + W;
+      let i = e - W;
+      while (i < e && C[i] === O[i]) i++;
+      if (i === e) continue;
+      for (; i < e; i++) O[i] = C[i];
+      if (from >= 0 && r - to > 5) (go(), (from = r));
+      else if (from < 0) from = r;
+      to = r + 1;
+    }
+    if (from >= 0) go();
   },
   draw(VP, eye) {
     const G_ = this.groups,

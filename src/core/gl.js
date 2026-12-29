@@ -818,18 +818,20 @@ class Mesh {
   }
   // Ground in squares: those in sight, each in the version its distance allows. near, far: from how many metres on the middle and the far one will do;
   // pl: the edges of the picture, E: the eye
-  squares(pl, E, near, far) {
+  // b, side: the front of its becoming; 1 only the squares behind it, 2 only the others
+  squares(pl, E, near, far, b = null, side = 0) {
     const P = this.patch, w = this.itype === gl.UNSIGNED_INT ? 4 : 2, C = Mesh.counts, O = Mesh.offsets;
     let n = 0, end = -1, tris = 0;
     for (let i = 0; i < P.length; i += 12) {
-      const x = P[i], y = P[i + 1], z = P[i + 2], a = P[i + 3], b = P[i + 4], c = P[i + 5];
+      const x = P[i], y = P[i + 1], z = P[i + 2], a = P[i + 3], b_ = P[i + 4], c = P[i + 5];
       let out = false;
       for (let j = 0; j < pl.length && !out; j++) {
         const p = pl[j];
-        out = p[0] * x + p[1] * y + p[2] * z + p[3] + abs(p[0]) * a + abs(p[1]) * b + abs(p[2]) * c < 0;
+        out = p[0] * x + p[1] * y + p[2] * z + p[3] + abs(p[0]) * a + abs(p[1]) * b_ + abs(p[2]) * c < 0;
       }
-      if (out || (Ridge.on && Ridge.hides(x, y, z, a, b, c))) continue;
-      const d = hyp(max(0, abs(x - E[0]) - a), max(0, abs(y - E[1]) - b), max(0, abs(z - E[2]) - c)),
+      if (!out && b && side) out = side === 1 ? !Front.home(b, x, y + b_, z, max(a, c) * 1.42) : Front.home(b, x, y + b_, z, max(a, c) * 1.42) || Front.silt(b, x, z, max(a, c) * 1.42);
+      if (out || (Ridge.on && Ridge.hides(x, y, z, a, b_, c))) continue;
+      const d = hyp(max(0, abs(x - E[0]) - a), max(0, abs(y - E[1]) - b_), max(0, abs(z - E[2]) - c)),
         l = d > far ? 4 : d > near ? 2 : 0,
         from = P[i + 6 + l], k = P[i + 7 + l];
       tris += k / 3;
