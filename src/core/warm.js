@@ -56,6 +56,7 @@ const Warm = {
       [gl.SAMPLER_3D]: R.vis,
       [gl.SAMPLER_CUBE]: R.env,
       [gl.SAMPLER_2D_SHADOW]: R.sea.a.t.d,
+      [gl.INT_SAMPLER_2D]: R.mvT || null,
     };
     for (const k in p.u) if (p.u[k].slot !== undefined && any[p.u[k].t]) p.set(k, any[p.u[k].t]);
   },
