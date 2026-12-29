@@ -726,6 +726,7 @@ class Tail {
     this.way = o.rest ? Array.from({ length: n - 1 }, (_, k) => vnorm(vsub(rig.b[first + k + 1], rig.b[first + k]))) : null;
   }
   step(dt, t, ground, grav = this.o.grav) {
+    if (Perf.off.cloth) return;
     const g = this.rig,
       o = this.o,
       root = g.attachTo(TL_R, this.from, this.at),
