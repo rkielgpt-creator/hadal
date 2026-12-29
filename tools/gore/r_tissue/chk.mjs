@@ -1,0 +1,26 @@
+// node chk.mjs <ids> [tier] [rare]: numbers instead of pictures: counts, strays, jitter, NaN, GL errors
+import {boot,HELP} from './boot.mjs';
+const ids=(process.argv[2]||'chorister').split(','),q=+(process.argv[3]??2),rare=+(process.argv[4]||10);
+const g=await boot({w:320,h:180,q});await g.page.evaluate(HELP);
+const ev=(f,a)=>g.page.evaluate(f,a);
+await ev(()=>{
+ window.hitAt=(h,side,heavy,kind='cut',tilt=-.25)=>{const f=F,c=f.core(),p=[c[0],c[1]+h,c[2]-.1];const d=[side,tilt*side,.2];const a=vadd(c,[0,h,-1.4]);
+  const e={who:G.player,a0:vmad(a,d,-.5),b0:vadd(vmad(a,d,-.5),[0,0,1.6]),a1:vmad(a,d,.5),b1:vadd(vmad(a,d,.5),[0,0,1.6]),kind,power:heavy?1.7:1,ed:[0,1,0],dt:.05,blade:u=>vlerp(a,vadd(a,[0,0,1.6]),u)};
+  Wounds.swing(e);const r=f.hurt(1,1,{p,dir:[0,0,1],swing:vnorm(d),by:G.player,heavy});Wounds.still(1/60);Wounds.finish();G.stop=0;return r};
+ window.scan=()=>{let far=0,nan=0,n=[0,0,0],mat={};for(const x of Tissue.items){if(!x.on)continue;n[x.kind]++;mat[x.site.matter]=(mat[x.site.matter]||0)+1;if(x.kind==2)continue;const N=x.kind?x.n:x.nu*x.nv;for(let i=0;i<N*3;i+=3){const d=Math.hypot(x.p[i]-x.site.X[0],x.p[i+1]-x.site.X[1],x.p[i+2]-x.site.X[2]);if(!(d<1e6))nan++;else far=Math.max(far,d)}}
+  return {n:n.join('/'),ch:Tissue.chunks.filter(c=>c.on).length,far:+far.toFixed(3),nan,mat,v:TisBuf.nv,gut:Tissue.items.filter(x=>x.on&&x.kind==1&&x.n==14).length}};
+ // how much free knots move in the wound's own frame from one frame to the next, when settled
+ window.jit=()=>{const loc=()=>{const o=[];for(const x of Tissue.items){if(!x.on||x.kind==2)continue;const s=x.site,N=x.kind?x.n:x.nu*x.nv;for(let i=0;i<N*3;i+=3){const d=[x.p[i]-s.X[0],x.p[i+1]-s.X[1],x.p[i+2]-s.X[2]];o.push(vdot(d,s.S),vdot(d,s.T),vdot(d,s.N))}}return o};
+  let a=loc(),m=0,sum=0,c=0;for(let f=0;f<20;f++){stepFrame(1);const b=loc();if(b.length!==a.length){a=b;continue}for(let i=0;i<a.length;i++){const d=Math.abs(a[i]-b[i]);if(d>m){m=d;window.JW=i}sum+=d;c++}a=b}let who='',k=0;for(const x of Tissue.items){if(!x.on||x.kind==2)continue;const N=x.kind?x.n:x.nu*x.nv;if(window.JW>=k&&window.JW<k+N*3){who=(x.kind?'chain n'+x.n+(x.two?' two':'')+(x.hole?' hole':'')+' cut'+x.cut+' kr'+x.kr[1].toFixed(2):'sheet '+x.nu+'x'+x.nv)+' knot'+((window.JW-k)/3|0)+' '+x.site.matter}k+=N*3}return {who,max:+(m*1000).toFixed(2),mean:+(sum/Math.max(1,c)*1000).toFixed(3)}};
+});
+for(const id of ids){
+ const r=await ev(async([id,rare])=>{Tissue.rare=rare;Tissue.wipe();const f=await stage(id);G.player.pos[2]-=3;stepFrame(60);for(let i=0;i<200&&!f.hides;i++){stepFrame(2);await new Promise(r=>setTimeout(r,5))}if(!f.hides)Wounds.ready(f);f.hp=9999;f.stanceMax=1e9;const o={};
+  hitAt(.15,1,true);stepFrame(4);hitAt(-.05,-1,true,'cut',.5);stepFrame(4);hitAt(.3,1,false,'cut',.1);stepFrame(3);
+  {const h=f.hides[0],w0=h.w.find(w=>w.on);if(w0){const v=h.near(vadd(w0.c,[0.02,-.15,0]));o.cr=!!Wounds.open(f,h.an.dom?h.an.dom[v]:w0.bone,h.an.pos.subarray(v*3,v*3+3),{kind:'crush',size:1.5,mesh:0,dir:[0,0,1]})}}
+  stepFrame(10);o.t0=scan();stepFrame(120);o.t1=scan();o.jitMoving=jit();const u=f.update;f.update=()=>{};stepFrame(90);o.jitStill=jit();{let k=0,X=null,kn=0;for(const x of Tissue.items){if(!x.on||x.kind==2)continue;const N=x.kind?x.n:x.nu*x.nv;if(window.JW>=k&&window.JW<k+N*3){X=x;kn=(window.JW-k)/3|0}k+=N*3}o.tr=[];if(X){const s=X.site;for(let f=0;f<6;f++){stepFrame(1);const d=[X.p[kn*3]-s.X[0],X.p[kn*3+1]-s.X[1],X.p[kn*3+2]-s.X[2]];const x=vdot(d,s.S),y=vdot(d,s.T);o.tr.push([x,y,vdot(d,s.N),s.skin(x,y)].map(v=>+(v*1000).toFixed(1)).join(','))}o.R=s.R;o.th=X.th&&X.th[kn];o.lv=X.lv&&[...X.lv].slice(0,X.nu*X.nv).map(v=>+(v*1000).toFixed(1)).join(' ');o.te=X.te&&X.te[kn]}}for(const t of Tissue.sites)t.keep=()=>0;stepFrame(40);o.noKeep=jit().max;for(const x of Tissue.items)if(x.ks)x.ks.fill(0);stepFrame(40);o.noBend=jit().max;f.update=u;{let me=0;const sk=(h,v)=>{const an=h.an,B=an.u8,a=v*an.d.st,P=an.pos,N=an.nrm,e=h.ds?h.ds[v*8]/127*.16:0,x=P[v*3]+N[v*3]/127*e,y=P[v*3+1]+N[v*3+1]/127*e,z=P[v*3+2]+N[v*3+2]/127*e,r=h.act.row*MAXB;const o=[0,0,0];for(let q=0;q<4;q++){const w=B[a+24+q]/255,m=(r+B[a+20+q])*12;for(let c=0;c<3;c++)o[c]+=w*(R.bones[m+c*4]*x+R.bones[m+c*4+1]*y+R.bones[m+c*4+2]*z+R.bones[m+c*4+3])}return o};
+ for(const x of Tissue.items){if(!x.on||x.kind!==0)continue;const A=x.A,h=x.site.h;for(let k=0;k<x.nu;k++){const t=[0,0,0];for(let c=0;c<3;c++){const p=sk(h,A.v[k*3+c]);for(let d=0;d<3;d++)t[d]+=p[d]*A.f[k*3+c]}const sd=A.d[k];A.d[k]=0;const g=[A.g[k*3],A.g[k*3+1],A.g[k*3+2]];A.g[k*3]=A.g[k*3+1]=A.g[k*3+2]=0;A.press(k,h);A.at(k,h,0);{const e=Math.hypot(A.x[k*3]-t[0],A.x[k*3+1]-t[1],A.x[k*3+2]-t[2]);if(e>me){me=e;const an=h.an,B=an.u8;o.worst={sums:[0,1,2].map(c=>{const a=A.v[k*3+c]*an.d.st;return B[a+24]+B[a+25]+B[a+26]+B[a+27]}),ds:[0,1,2].map(c=>h.ds?h.ds[A.v[k*3+c]*8]:0),hide:Wounds.hides.indexOf(h),copies:h.act.copies||0}}}A.d[k]=sd;A.g[k*3]=g[0];A.g[k*3+1]=g[1];A.g[k*3+2]=g[2]}}o.tieErrMM=+(me*1000).toFixed(2)}o.err=gl.getError();
+  o.wounds=f.hides?f.hides.flatMap(h=>h.w.filter(w=>w.on).map(w=>w.kind[0]+':'+w.matter+':'+(w.L*100|0)+'x'+(w.W*100|0)+'x'+(w.D*100|0))).join(' '):'';
+  return o},[id,rare]);
+ console.log(id,JSON.stringify(r));
+}
+await g.close();
