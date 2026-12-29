@@ -535,3 +535,5 @@ for (const [k, names] of [
   [1.2, 'hermitNotice hermitWake choirHum widowIdle widowLure flenserHurt thudWood penitentStep heelTap hurtBig hitWood landHeavy strikeWood mournerStep castingKnock columnWarn ventsBells nearBell nearPew ossuaryMoan shoalStair parishHymn kelpHorn'],
 ])
   for (const n of names.split(' ')) SMALL[n] = k;
+// what every fight asks for within its first seconds. A phone keeps some of it folded: it is opened as soon as there is danger (Snd.update)
+const SOON = ['breathTired', 'landBig', 'choirCut', 'stance', 'thudStone', 'landMoss', 'landSilt', 'strikeIron', 'ringBronze', 'dropsBlood', 'layRain', 'snuff'];

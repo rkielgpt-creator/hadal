@@ -218,6 +218,7 @@ export function phone(o = {}) {
     App.loop(t + (R01() - 0.5) * 0.6);
     shownEvery = App.every;
     if (App.hush > h) (W.fight || s - tail < 3.5 ? sum.fight : sum.rest).hushes++;
+    if (App.hush > h && !W.still && !W.page) sum.blinks = (sum.blinks || 0) + 1; // blinks he could see: the sea stood still while he moved
     hushed = App.hush ? 3 : hushed - 1;
   }
   sum.asks = asks;
