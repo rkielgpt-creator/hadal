@@ -13,6 +13,8 @@
 //   &step=1   pictures in steps of a sixtieth, one after the other, not at the screen's pace: for machines without a card
 //   &dumb=1   nothing reaches the card but what makes things or answers (as tests/budget.mjs has it): the script alone is timed, everything is still counted
 //   &great=abbess   the strong one of the five is a keeper instead (any name of the Bestiary)
+//   &long=180  instead of the bouts: one fight of so many seconds with everything on, a row for every five, and what lies about counted with it (pieces, tissue,
+//              drops, marks, fires): does a fight grow dearer as its carnage gathers? Before it and after it the hero swings at nothing, and at last the ground is wiped
 //   &px=40000 a small picture
 //   &report=http://127.0.0.1:PORT/x   the page of results is posted there (this origin or this machine only), as { text, data }
 // Nothing is written: a descent of its own, as in Probe.run. docs/PERF.md, "The fight bench".
@@ -23,7 +25,7 @@ Object.assign(Probe, {
         return m ? decodeURIComponent(m[1]) : '';
       },
       n = (k, d) => (s(k) === '' || isNaN(+s(k)) ? d : +s(k));
-    return { region: s('region') || 'shoal', seed: n('seed', 351), secs: n('secs', 2), parts: s('parts'), tier: n('tier', -1), step: n('step', 0), dumb: n('dumb', 0), px: n('px', 0), report: s('report'), great: s('great') };
+    return { region: s('region') || 'shoal', seed: n('seed', 351), secs: n('secs', 2), parts: s('parts'), tier: n('tier', -1), step: n('step', 0), dumb: n('dumb', 0), px: n('px', 0), report: s('report'), great: s('great'), long: n('long', 0) };
   })(),
   // who fights where (tests/budget.mjs has the same five), and where they stand before him
   FIGHTS: {
@@ -55,6 +57,7 @@ Object.assign(Probe, {
     ['all', 'everything on'],
   ],
   WITH: /^(foes|points|last1)$/, // bouts that put something in its place instead of leaving it out
+  door: k => (typeof Many === 'undefined' ? gl : Many.door(k)), // where a hook stands: behind the guards of core/many.js, where there are any (an older source has none)
   slow: [], // [ms, script of that picture, its cause, in which bout]
   decodes: 0,
   // ───── what brings a part about that no switch does
@@ -243,7 +246,7 @@ Object.assign(Probe, {
     // (all of it behind the guards of core/many.js, where only what truly goes to the card arrives: Many.door)
     for (const k in pre) {
       const f = pre[k],
-        at = Many.door(k);
+        at = Probe.door(k);
       T.real[k] = Object.hasOwn(at, k) ? at[k] : P[k];
       at[k] = function () {
         f.apply(null, arguments);
@@ -255,7 +258,7 @@ Object.assign(Probe, {
       const d = Object.getOwnPropertyDescriptor(P, k);
       if (typeof d.value !== 'function' || !/^(get|is(?!ContextLost)|check|create|clientWait|finish|readPixels|texStorage|texImage|renderbufferStorage|framebuffer|compile|link|generateMipmap|copyTex|blitFramebuffer)/.test(k)) continue;
       // (through T.real in every case, so that `dumb` can take the card away from under it)
-      const at = Many.door(k),
+      const at = Probe.door(k),
         tracked = k in T.real,
         inner = tracked ? T.real[k] : null,
         timed = function () {
@@ -310,7 +313,7 @@ Object.assign(Probe, {
     };
     for (const k of this.DRAWS) {
       const kd = k === 'drawArrays' ? 0 : /Arrays/.test(k) ? 1 : 2;
-      const at = Many.door(k);
+      const at = Probe.door(k);
       T.real[k] = at[k]; // as initGL has made them: they send the uniforms first
       at[k] = (a, b, c, d, e) => {
         const p = Program.cur,
@@ -367,7 +370,7 @@ Object.assign(Probe, {
       if (typeof d.value !== 'function' || /^(get(?!BufferSub)|is|check|create|fence|client|constructor|texStorage|renderbufferStorage|framebuffer|bindTexture|bindFramebuffer|bindRenderbuffer|compile|link|shaderSource|attach|bindAttrib|useProgram|uniform1i)/.test(k)) continue;
       if (this.DRAWS.includes(k)) T.real[k] = () => Program.flush();
       else if (k in T.real) T.real[k] = no;
-      else Many.door(k)[k] = no;
+      else Probe.door(k)[k] = no;
     }
     for (const k of ['multiDrawElementsWEBGL', 'multiDrawElementsInstancedWEBGL']) if (T.real[k]) T.real[k] = no;
     this.dumbed = true;
@@ -382,7 +385,7 @@ Object.assign(Probe, {
       if (!C.was) return;
       C.close();
       for (const k in C.was) {
-        const at = Many.door(k);
+        const at = Probe.door(k);
         C.was[k] ? (at[k] = C.was[k]) : delete at[k];
       }
       for (const k in C.many) caps.multi[k] = C.many[k];
@@ -412,11 +415,11 @@ Object.assign(Probe, {
     for (const k of Object.getOwnPropertyNames(P)) {
       const d = Object.getOwnPropertyDescriptor(P, k);
       if (typeof d.value !== 'function' || k === 'constructor') continue;
-      const at = Many.door(k),
+      const at = Probe.door(k),
         was = (C.was[k] = Object.hasOwn(at, k) ? at[k] : null),
         f = was || d.value,
         drawn = this.DRAWS.includes(k),
-        ask = /^(get(?!Extension)|is(?!Context)|check|clientWait|fenceSync|finish)/.test(k) && !(k === 'isEnabled' && Many.on); // (many.js answers that one itself)
+        ask = /^(get(?!Extension)|is(?!Context)|check|clientWait|fenceSync|finish)/.test(k) && !(k === 'isEnabled' && typeof Many !== 'undefined' && Many.on); // (many.js answers that one itself)
       at[k] = function (...a) {
         C.calls++;
         if (ask || (k === 'readPixels' && !T.hold[g.PIXEL_PACK_BUFFER])) C.asks++, (C.who[k] = (C.who[k] || 0) + 1);
@@ -594,6 +597,137 @@ Object.assign(Probe, {
     }
     S.parts = P.sort((a, b) => b[1] - a[1]);
     S.t = S.pm = null;
+  },
+  // ───── a long fight: what lies about, and what a picture costs as it gathers
+  census() {
+    const n = f => {
+      try {
+        const v = f();
+        return typeof v === 'number' ? v : -1;
+      } catch (e) {
+        return -1;
+      }
+    };
+    return {
+      foes: n(() => G.foes.filter(f => !f.gone && !f.dead).length),
+      dead: n(() => G.foes.filter(f => f.dead && !f.gone).length),
+      wounds: n(() => Wounds.hides.reduce((s, h) => s + (h.on ? h.w.slice(0, h.n).filter(w => w.on).length : 0), 0)),
+      hides: n(() => Wounds.hides.filter(h => h.on).length),
+      pieces: n(() => Debris.pieces.length),
+      tissue: n(() => Tissue.live),
+      drops: n(() => Spill.live),
+      pours: n(() => Spill.pours.length),
+      marks: n(() => Stains.n),
+      pools: n(() => Stains.pools.length),
+      walls: n(() => WallMarks.n),
+      fires: n(() => Fire.l.length),
+      runs: n(() => Runs.l.length),
+      drawn: n(() => R.actors.length),
+    };
+  },
+  async long(secs, M) {
+    const rows = [];
+    let t = 0,
+      kills = 1;
+    const slice = async (phase, fight) => {
+      this.say(`${phase}, ${t} s`);
+      if (fight) this.turnover(kills++);
+      const a = await this.go(4.2, 0, true),
+        c = await this.go(0.8, 2),
+        r = this.row({ key: 'all', name: phase, a, b: null, c });
+      r.t = t += 5;
+      r.phase = phase;
+      r.parts = r.parts.slice(0, 16);
+      r.lies = this.census();
+      if (!this.dumbed) {
+        const e = gl.getError();
+        if (e) M.gl.push(`0x${e.toString(16)} ${phase} at ${t} s`);
+      }
+      rows.push(r);
+      this.done++;
+    };
+    this.whole = secs / 5 + 14;
+    this.done = 0;
+    for (let i = 0; i < 4 && !this.halt; i++) await slice('alone');
+    this.cast = this.foes.map(() => null);
+    this.turnover(0);
+    for (let i = 0; i < 300 && this.cast.includes(0); i++) await this.rest(30);
+    for (let i = 0; i < secs / 5 && !this.halt; i++) await slice('fight', true);
+    // the creatures go, what they left stays
+    G.clearFoes();
+    this.cast = [];
+    for (let i = 0; i < 4 && !this.halt; i++) await slice('alone, with what lies there');
+    Wounds.setLevel('none');
+    Wounds.setLevel('full');
+    for (let i = 0; i < 4 && !this.halt; i++) await slice('alone, the ground wiped');
+    return rows;
+  },
+  // its page: a line for every twenty seconds
+  longPage(rows, M) {
+    const L = [],
+      f = v => (v === undefined || isNaN(v) ? '?' : abs(v) < 9.95 ? v.toFixed(1) : v.toFixed(0)),
+      k = v => (v === undefined || isNaN(v) ? '?' : String(round(v))),
+      av = (R, key) => R.reduce((s, r) => s + (r[key] || 0), 0) / max(1, R.length),
+      mx = (R, key) => max(...R.map(r => r[key] || 0)),
+      lies = (R, key) => k(av(R.map(r => r.lies), key));
+    L.push(
+      `${M.region}, seed ${this.arg.seed}; ${this.arg.step ? 'in steps of a sixtieth' : "at the screen's own pace"}${this.dumbed ? ', nothing reaches the card' : ''}; drawn ${R.main ? R.main.w + 'x' + R.main.h : '?'}; ${LEVEL[App.q]}; sound ${M.sound}${this.halt ? '; ' + this.halt : ''}`,
+      '',
+      'A LONG FIGHT (everything on; one falls and one comes every five seconds; a line for every twenty)',
+      ' seconds: script (99th, most) | calls, KB sent, KB touched, draws, k triangles, passes | garbage KB' + (rows[0] && rows[0].fps ? ' | a second, late, held after' : '') + ' | lying: pieces, tissue, drops, pours, marks, pools, on walls, fires | foes, dead, wounds',
+    );
+    for (let i = 0; i < rows.length; i += 4) {
+      const R = rows.slice(i, i + 4),
+        r = R[0];
+      L.push(
+        ` ${String(r.t - 5).padStart(3)}-${String(R[R.length - 1].t).padEnd(3)} ${r.phase}: ${f(av(R, 'js'))} (${f(mx(R, 'p99'))}, ${f(mx(R, 'most'))}) | ${k(av(R, 'calls'))}, ${k(av(R, 'sent'))}, ${k(av(R, 'touched'))}, ${k(av(R, 'draws'))}, ${k(av(R, 'tris'))}, ${f(av(R, 'passes'))} | ${r.garbage === undefined ? '?' : k(av(R, 'garbage'))}` +
+          (r.fps ? ` | ${f(av(R, 'fps'))}, ${k(R.reduce((s, x) => s + x.late, 0))}, ${f(av(R, 'after'))}` : '') +
+          ` | ${['pieces', 'tissue', 'drops', 'pours', 'marks', 'pools', 'walls', 'fires'].map(q => lies(R, q)).join(', ')} | ${lies(R, 'foes')}, ${lies(R, 'dead')}, ${lies(R, 'wounds')}`,
+      );
+    }
+    // the first minute of the fight against its last, and the hero alone before against after
+    const F = rows.filter(r => r.phase === 'fight'),
+      n = min(12, F.length >> 1),
+      a = F.slice(0, n),
+      b = F.slice(-n),
+      pc = key => {
+        const x = av(a, key),
+          y = av(b, key);
+        return `${key === 'js' ? 'script' : key} ${f(x)} → ${f(y)} (${x ? (y >= x ? '+' : '') + round((100 * (y - x)) / x) + '%' : '?'})`;
+      },
+      part = R => {
+        const m = new Map();
+        for (const r of R) for (const p of r.parts) m.set(p[0], (m.get(p[0]) || 0) + p[1] / R.length);
+        return m;
+      };
+    if (n) {
+      const pa = part(a),
+        pb = part(b),
+        d = [...new Set([...pa.keys(), ...pb.keys()])].map(q => [q, (pb.get(q) || 0) - (pa.get(q) || 0), pa.get(q) || 0, pb.get(q) || 0]).sort((x, y) => abs(y[1]) - abs(x[1]));
+      L.push('', `THE FIRST ${n * 5} s OF THE FIGHT AGAINST ITS LAST ${n * 5}: ` + ['js', 'p99', 'calls', 'sent', 'touched', 'draws', 'tris', 'garbage'].filter(q => a[0][q] !== undefined).map(pc).join(' · '));
+      L.push(' script by part, what changed most: ' + d.slice(0, 8).map(x => `${x[0]} ${x[2].toFixed(2)} → ${x[3].toFixed(2)}`).join(' · '));
+    }
+    const alone = ph => rows.filter(r => r.phase === ph),
+      A0 = alone('alone'),
+      A1 = alone('alone, with what lies there'),
+      A2 = alone('alone, the ground wiped');
+    if (A0.length && A1.length)
+      L.push(
+        ' the hero alone, before → with what lies there → the ground wiped: ' +
+          ['js', 'calls', 'sent', 'touched', 'draws', 'tris', 'garbage']
+            .filter(q => A0[0][q] !== undefined)
+            .map(q => `${q === 'js' ? 'script' : q} ${f(av(A0, q))} → ${f(av(A1, q))} → ${A2.length ? f(av(A2, q)) : '?'}`)
+            .join(' · '),
+      );
+    const S = this.slow;
+    L.push('', `PICTURES OVER 25 ms: ${this.slowN || 0}${S.length ? ' (ms: what it was; when)' : ''}`);
+    for (const s of S.slice(0, 12)) L.push(` ${k(s[0])}: ${s[2]}; ${s[3].toLowerCase()}`);
+    const N = this.T.firsts;
+    L.push('', `FIRST DRAWS in the fight: ${N.length}`);
+    for (const x of N.slice(0, 12)) L.push(` ${x[2]}${x[1] ? ' ' + f(x[1]) + ' ms' : ''} (${x[3].toLowerCase()})`);
+    if (M.gl.length) L.push(`THE CARD REFUSED SOMETHING (gl.getError): ${M.gl.join(', ')}`);
+    if (M.err) L.push(`an error in play during "${M.err}" (the fight went on)`);
+    return L;
   },
   // ───── heat: the same work again. [a sum in script, a drawing on the card], in ms
   heat() {
@@ -964,12 +1098,15 @@ Object.assign(Probe, {
     }
     await this.calm();
     await this.stand(60);
-    this.say('The creatures come');
-    this.cast = this.foes.map(() => null);
-    this.turnover(0);
-    for (let i = 0; i < 400 && this.cast.includes(0); i++) await this.rest(30);
-    await this.calm();
-    await this.stand(30);
+    this.cast = [];
+    if (!A.long) {
+      this.say('The creatures come');
+      this.cast = this.foes.map(() => null);
+      this.turnover(0);
+      for (let i = 0; i < 400 && this.cast.includes(0); i++) await this.rest(30);
+      await this.calm();
+      await this.stand(30);
+    }
     // which bouts: all of them, or only the parts asked for (any switch of Perf.off will do), between two of everything
     const want = A.parts ? A.parts.split(/[,+ ]+/).filter(Boolean) : null,
       bouts = !want ? this.BOUTS : [this.BOUTS[0], ...want.map(w => this.BOUTS.find(b => b[0] === w) || (w in Perf.off ? [w, w, w] : null)).filter(Boolean), this.BOUTS[0]];
@@ -1011,7 +1148,11 @@ Object.assign(Probe, {
       // the first blows: what is first drawn now is stutter in play
       this.say('The first blows');
       this.fighting = true;
-      for (let i = 0; i < 3; i++) {
+      if (A.long) {
+        M.sound = Snd.ctx ? (Snd.muted ? 'muted' : Snd.ctx.state) : 'none';
+        this.longRows = await this.long(A.long, M);
+      }
+      for (let i = 0; i < 3 && !A.long; i++) {
         await this.go(real ? 3 : 4);
         this.turnover(i + 1);
       }
@@ -1020,7 +1161,7 @@ Object.assign(Probe, {
       M.first = `first use before the fight: in play ${was.reduce((q, e) => q + e[1], 0)} ways to draw${this.dumbed ? '' : ', ' + sum(was) + ' ms'}; behind the loading page ${Object.values(this.first).reduce((q, e) => q + e[1], 0)}, and ${this.warmed[1]} warmed${this.dumbed ? '' : ' in ' + this.warmed[0].toFixed(0) + ' ms'}`;
       M.sound = Snd.ctx ? (Snd.muted ? 'muted' : Snd.ctx.state) : 'none';
       heats.push(this.heat());
-      for (let i = 0; i < bouts.length && !this.halt; i++) {
+      for (let i = 0; i < bouts.length && !this.halt && !A.long; i++) {
         const [k, name, off, how] = bouts[i];
         this.say(k === 'all' ? 'Everything on' : (this.WITH.test(k) ? 'With ' : 'Without ') + name);
         if (how && this[how](true) === false) {
@@ -1078,11 +1219,11 @@ Object.assign(Probe, {
     }
     M.secs = (performance.now() - t0) / 1000;
     const head = this.line.slice();
-    this.line.push(...this.page(rows, heats, F, M), '', `start: programs ${((T.made - T.gl) / 1000).toFixed(1)} s, files and models by ${((T.here - T.page) / 1000).toFixed(1)} s, the sea stood at ${((T.title - T.page) / 1000).toFixed(1)} s`);
+    this.line.push(...(A.long ? this.longPage(this.longRows || [], M) : this.page(rows, heats, F, M)), '', `start: programs ${((T.made - T.gl) / 1000).toFixed(1)} s, files and models by ${((T.here - T.page) / 1000).toFixed(1)} s, the sea stood at ${((T.title - T.page) / 1000).toFixed(1)} s`);
     // how fast this machine is: what the little sum of tests/budget.mjs would take here (900 rounds; the usual machine needs 7.5 ms), from the long one of `heat`
     const pace = heats.length ? (min(...heats.map(h => h[0])) * 900) / this.sumN : 0;
     if (pace) this.line.push(`this machine: ${(pace / 7.5).toFixed(2)} times the usual one's time for the same sum`);
-    this.data = { v: 1, pace, head, region: A.region, seed: A.seed, secs: A.secs, step: A.step, dumb: A.dumb, ua: navigator.userAgent, level: LEVEL[App.q], drawn: R.main ? [R.main.w, R.main.h] : null, halt: this.halt || '', rows, parts: M.parts || [], firsts: this.T.firsts.filter(x => !x[4]), firstsOff: this.T.firsts.filter(x => x[4]), asks: (this.C && this.C.who) || {}, slow: this.slow, slowN: this.slowN || 0, heats, flat: F && { whole: F.whole, base: F.base, T: F.T, unit: F.unit }, gl: M.gl, skipped: M.skipped, sound: M.sound, torn: Perf.torn };
+    this.data = { v: 1, pace, long: A.long ? this.longRows || [] : undefined, head, region: A.region, seed: A.seed, secs: A.secs, step: A.step, dumb: A.dumb, ua: navigator.userAgent, level: LEVEL[App.q], drawn: R.main ? [R.main.w, R.main.h] : null, halt: this.halt || '', rows, parts: M.parts || [], firsts: this.T.firsts.filter(x => !x[4]), firstsOff: this.T.firsts.filter(x => x[4]), asks: (this.C && this.C.who) || {}, slow: this.slow, slowN: this.slowN || 0, heats, flat: F && { whole: F.whole, base: F.base, T: F.T, unit: F.unit }, gl: M.gl, skipped: M.skipped, sound: M.sound, torn: Perf.torn };
   },
 });
 if (Probe.bench) {
