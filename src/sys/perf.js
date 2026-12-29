@@ -119,11 +119,22 @@ const Perf = {
     const L = String(list || '').split(/[,+ ]+/);
     for (const k in this.off) this.off[k] = L.includes(k);
   },
+  // which line of the game this was called from, 'stream.js:412 < realm.js:88' (only ever asked while somebody listens: it is slow)
+  line(skip = 2) {
+    const out = [];
+    for (const l of String(new Error().stack).split('\n').slice(skip)) {
+      const m = /([\w.]+)\.js:(\d+)/.exec(l);
+      if (!m || /^(perf|probe|probe_bench|work|many)$/.test(m[1])) continue;
+      out.push(m[1] + ':' + m[2]);
+      if (out.length > 1) break;
+    }
+    return out.join(' < ');
+  },
   // the listeners of a round of the Bus, each under its own name (core/registry.js)
   emit(l, data) {
     for (let i = 0; i < l.length; i++) {
       const x = l[i];
-      this.mark(x.name || (x.name = (/\b([A-Z]\w+)\./.exec(String(x.fn)) || ['', 'frame'])[1].toLowerCase()));
+      this.mark(x.name || (x.name = (/\b(?!Math\b|Perf\b)([A-Z]\w+)\./.exec(String(x.fn)) || ['', 'frame' + i])[1].toLowerCase())); // (frame7: the seventh listener, which names nobody: String(Bus.L.frame[7].fn))
       try {
         x.fn(data);
       } catch (e) {

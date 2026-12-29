@@ -147,7 +147,7 @@ Object.assign(Probe, {
       c = [];
     if (T.fresh.length) c.push('first draw of ' + [...new Set(T.fresh)].join(' '));
     if (T.held.length) c.push('held up by ' + T.held.slice(0, 4).join(', '));
-    if (T.sent > 1e6) c.push(`an upload of ${round(T.sent / 1024)} KB`);
+    if (T.sent > 1e6) c.push(`an upload of ${round(T.sent / 1024)} KB${T.bigBy ? ' (' + T.bigBy + ')' : ''}`);
     if (this.decodes) c.push('a decode');
     if (this.swept) c.push('a collection');
     c.push(this.why());
@@ -166,7 +166,7 @@ Object.assign(Probe, {
     const g = gl,
       P = WebGL2RenderingContext.prototype,
       B = { [g.RGBA32F]: 16, [g.RGBA16F]: 8, [g.R8]: 1, [g.RG8]: 2, [g.R16F]: 2, [g.RG16F]: 4, [g.R32F]: 4, [g.DEPTH_COMPONENT16]: 2 },
-      T = (this.T = { real: {}, hold: {}, tex: new Map(), size: new Map(), fbs: new Map(), outs: new Map(), fbi: new Map(), vaos: new Map(), ids: new Map(), seen: new Set(), firsts: [], fresh: [], held: [], fb: null, at: null, vao: null, blend: 0, eq: [32774, 32774], fn: [1, 0, 1, 0], bk: 0, bs: '', mask1: 0, progs: 0, sent: 0, touched: 0 }),
+      T = (this.T = { real: {}, hold: {}, tex: new Map(), size: new Map(), fbs: new Map(), outs: new Map(), fbi: new Map(), vaos: new Map(), ids: new Map(), seen: new Set(), firsts: [], fresh: [], held: [], fb: null, at: null, vao: null, blend: 0, eq: [32774, 32774], fn: [1, 0, 1, 0], bk: 0, bs: '', mask1: 0, progs: 0, sent: 0, touched: 0, big: 0, bigBy: '' }),
       id = s => T.ids.get(s) || (T.ids.set(s, T.ids.size + 1), T.ids.size),
       lay = i => {
         const v = T.vaos.get(T.vao) || T.vaos.set(T.vao, { a: [], key: 0, s: '' }).get(T.vao);
@@ -180,8 +180,14 @@ Object.assign(Probe, {
         T.fbi.delete(T.at);
       },
       bytes = (d, n) => (typeof d === 'number' ? d : !d ? 0 : n ? n * d.BYTES_PER_ELEMENT : d.byteLength),
+      // what is sent with a call; the largest of a picture is kept with the line that sent it, if it is large
+      up = (k, b, all) => {
+        T.sent += b;
+        T.touched += all === undefined ? b : all;
+        if (b > T.big && b > 3e5) (T.big = b), (T.bigBy = k + ' ' + round(b / 1024) + ' KB at ' + Perf.line(3));
+      },
       views = function () {
-        for (const x of arguments) if (ArrayBuffer.isView(x)) (T.sent += x.byteLength), (T.touched += x.byteLength);
+        for (const x of arguments) if (ArrayBuffer.isView(x)) up('compressedTexSubImage', x.byteLength);
       },
       size = (t, f, w, h) => T.tex.set(T.hold[t], [w, h, B[f] || 4, f]),
       pre = {
@@ -214,22 +220,17 @@ Object.assign(Probe, {
         bufferData: (t, d, u, o, n) => {
           const b = bytes(d, n);
           T.size.set(T.hold[t], b);
-          if (typeof d !== 'number') (T.sent += b), (T.touched += b);
+          if (typeof d !== 'number') up('bufferData', b);
         },
         bufferSubData: (t, at, d, o, n) => {
-          T.sent += bytes(d, n);
-          T.touched += T.size.get(T.hold[t]) || 0;
+          up('bufferSubData', bytes(d, n), T.size.get(T.hold[t]) || 0);
         },
         texSubImage2D: function (t, l, x, y, w, h, f, ty) {
           if (arguments.length < 9) return;
-          const b = w * h * (ty === g.FLOAT ? 4 : ty === g.HALF_FLOAT ? 2 : 1) * (f === g.RGBA ? 4 : f === g.RG ? 2 : 1);
-          T.sent += b;
-          T.touched += b;
+          up('texSubImage2D', w * h * (ty === g.FLOAT ? 4 : ty === g.HALF_FLOAT ? 2 : 1) * (f === g.RGBA ? 4 : f === g.RG ? 2 : 1));
         },
         texSubImage3D: (t, l, x, y, z, w, h, d, f) => {
-          const b = w * h * d * (f === g.RGBA ? 4 : 1);
-          T.sent += b;
-          T.touched += b;
+          up('texSubImage3D', w * h * d * (f === g.RGBA ? 4 : 1));
         },
         compressedTexSubImage2D: views,
         compressedTexSubImage3D: views,
@@ -459,7 +460,8 @@ Object.assign(Probe, {
       m = !!performance.memory,
       h = m ? performance.memory.usedJSHeapSize : 0,
       t = performance.now();
-    T.sent = T.touched = this.decodes = this.swept = this.drawn = T.fresh.length = T.held.length = 0;
+    T.sent = T.touched = T.big = this.decodes = this.swept = this.drawn = T.fresh.length = T.held.length = 0;
+    T.bigBy = '';
     App.frame(min(0.05, g / 1000));
     const js = performance.now() - t;
     if (how === 1) {
@@ -788,6 +790,10 @@ Object.assign(Probe, {
           .map(p => `${p[0]} ${p[1].toFixed(2)}/${f(p[2])}/${f(p[3])}`)
           .join(' · '),
     );
+    for (const p of M.parts) {
+      const i = /^frame(\d+)$/.exec(p[0]);
+      if (i && (p[1] >= 0.03 || p[3] >= 3) && Bus.L.frame[+i[1]]) L.push(` ${p[0]} is: ${String(Bus.L.frame[+i[1]].fn).replace(/\s+/g, ' ').slice(0, 110)}`);
+    }
     const W = Object.entries((this.C && this.C.who) || {}).sort((a, b) => b[1] - a[1]);
     if (W.length) L.push('', `ASKS that wait for an answer, in ${this.C.pics} counted pictures: ${W.map(w => `${w[0]} ${w[1]}`).join(', ')}`);
     const N = this.T.firsts.filter(x => !x[4]),
