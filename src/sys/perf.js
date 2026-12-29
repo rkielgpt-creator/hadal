@@ -30,6 +30,7 @@ const Perf = {
     split: false, // land that becomes: what the front has passed is drawn like the rest of it that is still to come
     lights: false, // no lamps of their own
     scale: false, // the drawn picture keeps all its points, whatever the governor asks for (R.scale)
+    last1: false, // the last step in two passes as it was: graded into a picture of its own, sharpened from there onto the screen
   },
   on: false, // is this picture being timed?
   every: 0, // …every nth is (0: none)
