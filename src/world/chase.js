@@ -10,6 +10,7 @@ const Chase = {
   field: null, // {to: Map node → [next node, drop], at: where he stood, t}
   job: null,
   asked: -9,
+  fresh: 0, // squares whose floors were worked out since work() last looked: each is as much work as some forty steps of the way
   floors: new Map(), // square of 8 m → its floors and what divides them
   forget() {
     this.floors.clear();
@@ -23,6 +24,7 @@ const Chase = {
     const k = (I + 4096) * 8192 + J + 4096, sq = World.sq.get(sqKey(floor(I / 2), floor(J / 2))), rough = !!sq && sq.k;
     let s = this.floors.get(k);
     if (s) return s;
+    this.fresh++;
     const h = new Float32Array(256).fill(NaN), wall = new Uint8Array(256), c = World.dk.get(k), P = c ? c.plates : [];
     this.floors.set(k, (s = { h, wall }));
     for (let a = 0; a < 8; a++)
@@ -186,7 +188,8 @@ const Chase = {
       }
       const k = l[J.i++], me = J.to.get(k);
       if (me[2] !== J.c) continue;
-      n--;
+      n -= 1 + 40 * this.fresh;
+      this.fresh = 0;
       if (J.need.delete(k) && !J.need.size) J.end = min(J.end, J.c + 8);
       const a = this.of(k), face = a.s.wall[a.o] & 4, down = face ? me[1] : 0, set = (e, drop, c, w, up) => {
         const old = J.to.get(e);
