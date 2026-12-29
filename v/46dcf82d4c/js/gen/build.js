@@ -1,0 +1,331 @@
+// ───────────────────────── building one node: its record in, everything the game needs to show and walk on out ─────────────────────────
+// A generator function, so it can run straight through in the worker or in small pieces on the main thread. Same record, same result.
+
+// all sites that could touch this one, oldest first, itself last
+function sitesFor(realm, id) {
+  const C = (realm.sites = realm.sites || {}),
+    get = i =>
+      C[i] || (C[i] = realm.nodes[i].kind === 'base' ? realm.baseSite || new BaseSite(realm, realm.nodes[i]) : new Site(realm, realm.nodes[i])),
+    b = realm.nodes[id].box,
+    m = 2 * (LOCK + SOFT) + 1,
+    out = [];
+  for (let i = 0; i < id; i++) {
+    const a = realm.nodes[i].box;
+    if (a[0] < b[2] + m && a[2] > b[0] - m && a[1] < b[3] + m && a[3] > b[1] - m) out.push(get(i));
+  }
+  out.push(get(id));
+  return out;
+}
+// hand-made ground at the start of a region: a height field from its pack, fixed wherever its outline holds it
+class BaseSite {
+  constructor(realm, n) {
+    this.n = n;
+    this.realm = realm;
+    this.f = realm.def.base.field || null; // {h, w, d, x0, z0, sx, sz}, given by the host
+  }
+  base(x, z) {
+    const f = this.f || (this.f = this.realm.baseField);
+    gD = hullD(this.n.hull, x, z);
+    gO = 0.5;
+    let y = 0;
+    if (f) {
+      const u = ((x - f.x0) / f.sx) * f.w - 0.5,
+        v = ((z - f.z0) / f.sz) * f.d - 0.5,
+        i = clamp(Math.floor(u), 0, f.w - 2),
+        j = clamp(Math.floor(v), 0, f.d - 2),
+        a = clamp(u - i, 0, 1),
+        b = clamp(v - j, 0, 1),
+        o = j * f.w + i,
+        h = f.h;
+      y = (h[o] * (1 - a) + h[o + 1] * a) * (1 - b) + (h[o + f.w] * (1 - a) + h[o + f.w + 1] * a) * b;
+    }
+    gF = y;
+    return y;
+  }
+}
+
+// three rows of the matrix that stands a piece up: scale, then roll, lean, yaw, then place
+function standRows(a, o, p, y) {
+  const s = p.s,
+    cr = cos(p.roll),
+    sr = sin(p.roll),
+    cl = cos(p.lean),
+    sl = sin(p.lean),
+    cy = cos(p.yaw),
+    sy = sin(p.yaw);
+  for (let c = 0; c < 3; c++) {
+    // where each axis of the mesh goes
+    let x = c === 0 ? cr : c === 1 ? -sr : 0,
+      v = c === 0 ? sr : c === 1 ? cr : 0,
+      z = c === 2 ? 1 : 0;
+    const v2 = v * cl - z * sl,
+      z2 = v * sl + z * cl,
+      x3 = cy * x + sy * z2,
+      z3 = -sy * x + cy * z2;
+    a[o + c] = x3 * s;
+    a[o + 4 + c] = v2 * s;
+    a[o + 8 + c] = z3 * s;
+  }
+  a[o + 3] = p.wx;
+  a[o + 7] = y;
+  a[o + 11] = p.wz;
+}
+const rowsAt = (a, o, q) => [
+  a[o] * q[0] + a[o + 1] * q[1] + a[o + 2] * q[2] + a[o + 3],
+  a[o + 4] * q[0] + a[o + 5] * q[1] + a[o + 6] * q[2] + a[o + 7],
+  a[o + 8] * q[0] + a[o + 9] * q[1] + a[o + 10] * q[2] + a[o + 11],
+];
+
+// can a body get from the way in to every way out? returns the pieces in the way, smallest first removed
+function openWays(site, lat, puts) {
+  const n = site.n,
+    { w, d, D, x0, z0 } = lat,
+    N = w * d,
+    block = new Int32Array(N).fill(-1),
+    body = 0.42;
+  puts.forEach((p, i) => {
+    if (!p.block) return;
+    for (const c of p.block) {
+      const r = c[2] + body;
+      for (let j = max(0, Math.ceil((c[1] - r - z0) / CELL)); j <= min(d - 1, Math.floor((c[1] + r - z0) / CELL)); j++)
+        for (let k = max(0, Math.ceil((c[0] - r - x0) / CELL)); k <= min(w - 1, Math.floor((c[0] + r - x0) / CELL)); k++) {
+          const dx = x0 + k * CELL - c[0],
+            dz = z0 + j * CELL - c[1];
+          if (dx * dx + dz * dz < r * r) {
+            const o = j * w + k;
+            if (block[o] < 0 || puts[block[o]].k.r * puts[block[o]].s < p.k.r * p.s) block[o] = i;
+          }
+        }
+    }
+  });
+  const cell = (x, z) => clamp(Math.round((z - z0) / CELL), 0, d - 1) * w + clamp(Math.round((x - x0) / CELL), 0, w - 1),
+    start = n.way ? cell(n.way.a[0] + sin(n.way.a[2]) * 7, n.way.a[1] + cos(n.way.a[2]) * 7) : cell(n.x, n.z),
+    goals = n.doors.map(o => cell(o.x + o.ux * 3, o.z + o.uz * 3));
+  if (n.join) goals.push(cell(n.way.b[0] - sin(n.way.b[2]) * 7, n.way.b[1] - cos(n.way.b[2]) * 7));
+  if (!goals.length && n.r) goals.push(cell(n.x, n.z));
+  // cheapest road, where passing through a piece costs more the bigger it is
+  const cost = new Float32Array(N).fill(1e9),
+    from = new Int32Array(N).fill(-1),
+    Bk = [[start]];
+  cost[start] = 0;
+  for (let c = 0; c < Bk.length && c < 6000; c++) {
+    const l = Bk[c];
+    if (!l) continue;
+    for (const o of l) {
+      if (cost[o] !== c) continue;
+      for (const q of [o - 1, o + 1, o - w, o + w]) {
+        if (q < 0 || q >= N || D[q] > -0.15) continue;
+        const b = block[q],
+          e = c + 1 + (b >= 0 && b !== block[o] ? 60 + Math.round(puts[b].k.r * puts[b].s * 60) + (puts[b].keep ? 200 : 0) : 0);
+        if (e < cost[q]) {
+          cost[q] = e;
+          from[q] = o;
+          (Bk[e] = Bk[e] || []).push(q);
+        }
+      }
+    }
+    Bk[c] = null;
+  }
+  const out = new Set();
+  let lost = 0;
+  for (const g of goals) {
+    let o = g;
+    if (cost[g] > 1e8) {
+      // the goal itself may sit inside something: look at its neighbours
+      for (let r = 1; r < 5 && cost[o] > 1e8; r++)
+        for (const q of [g - r, g + r, g - r * w, g + r * w]) if (q >= 0 && q < N && cost[q] < cost[o]) o = q;
+      if (cost[o] > 1e8) {
+        lost++;
+        continue;
+      }
+    }
+    while (o >= 0) {
+      if (block[o] >= 0) out.add(block[o]);
+      o = from[o];
+    }
+  }
+  return { gone: [...out], lost };
+}
+
+function* buildNode(realm, id) {
+  const n = realm.nodes[id],
+    sites = sitesFor(realm, id),
+    site = sites[sites.length - 1],
+    c = site.c,
+    T = site.T,
+    out = { id, warn: c.warn.slice() };
+  yield;
+  const lat = new Lattice(site, sites);
+  yield* lat.fill();
+  const dr = new Dresser(site, lat);
+  if (n.kind !== 'end') yield* dr.run();
+  let puts = dr.puts;
+  yield;
+
+  // circles that block
+  for (const p of puts) {
+    const S = p.solid === false ? null : p.solid || p.k.solid;
+    if (!S || p.air || p.role === 'spire') continue;
+    const cy = cos(p.yaw),
+      sy = sin(p.yaw);
+    p.block = S.map(q => [p.wx + (cy * q[0] + sy * q[1]) * p.s, p.wz + (-sy * q[0] + cy * q[1]) * p.s, q[2] * p.s]);
+  }
+  if (n.kind !== 'end') {
+    let ways = openWays(site, lat, puts);
+    if (ways.gone.length) {
+      const g = new Set(ways.gone);
+      for (const i of g) if (puts[i].keep) out.warn.push('in the way, removed: ' + puts[i].m);
+      puts = puts.filter((p, i) => !g.has(i));
+      ways = openWays(site, lat, puts);
+      if (ways.gone.length) puts = puts.filter((p, i) => !ways.gone.includes(i));
+    }
+    if (ways.lost) out.warn.push(ways.lost + ' way(s) cannot be reached');
+  }
+  yield;
+
+  // stand everything on the land
+  const groups = new Map(),
+    flames = [],
+    solids = [],
+    posts = [], // tall things, for the sea light
+    foot = p => {
+      if (p.abs) return p.y;
+      let g = lat.at(p.wx, p.wz);
+      if (g !== g) g = lat.land.at(p.wx, p.wz);
+      if (p.air) return n.y + p.y;
+      if (p.role === 'path') return g + p.y;
+      // big things rest on the lowest ground under them, so nothing floats at one edge
+      const r = p.k.r * p.s * 0.6;
+      if (r > 0.45)
+        for (let i = 0; i < 4; i++) {
+          const v = lat.at(p.wx + DX8[i * 2] * r, p.wz + DZ8[i * 2] * r);
+          if (v < g) g = lerp(g, v, 0.7);
+        }
+      return g + p.y - p.sink * p.s;
+    };
+  for (const p of puts) {
+    p.gy = foot(p);
+    // one group a mesh, cut into 13 m pieces when there are many so that far ones can be drawn simply
+    const key = p.m + (p.role === 'spire' ? '~' : '');
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(p);
+    if (p.block)
+      for (const b of p.block) {
+        solids.push([cm(b[0]), cm(b[1]), cm(b[2])]);
+        if (p.k.h * p.s > 1.4) posts.push([cm(b[0]), cm(b[1]), cm(b[2]), cm(p.gy + p.k.h * p.s * 0.92)]);
+      }
+  }
+  const inst = [];
+  for (const [key, l] of groups) {
+    const part = new Map();
+    for (const p of l) {
+      const k = l.length > 10 ? Math.floor(p.wx / 13) + ':' + Math.floor(p.wz / 13) : '';
+      if (!part.has(k)) part.set(k, []);
+      part.get(k).push(p);
+    }
+    for (const g of part.values()) {
+      const e = g[0].k,
+        z = MESH_BOX[e.m] || { lo: [-0.5, 0, -0.5], hi: [0.5, 1, 0.5] },
+        d = new Float32Array(g.length * 16),
+        lo = [1e9, 1e9, 1e9],
+        hi = [-1e9, -1e9, -1e9],
+        sway = e.sway ? (typeof e.sway === 'object' ? e.sway : { loose: 1, spin: 0 }) : null;
+      g.forEach((p, i) => {
+        const o = i * 16;
+        standRows(d, o, p, p.gy);
+        d[o + 12] = sway && typeof e.sway === 'object' ? p.gy - n.y : 1;
+        d[o + 13] = Math.floor(gmix(Math.round(p.wx * 100), Math.round(p.wz * 100)) / 16777216) / 255;
+        d[o + 14] = sway ? sway.loose : 0;
+        d[o + 15] = sway ? sway.spin || 0 : 0;
+        for (let q = 0; q < 8; q++) {
+          const v = rowsAt(d, o, [q & 1 ? z.hi[0] : z.lo[0], q & 2 ? z.hi[1] : z.lo[1], q & 4 ? z.hi[2] : z.lo[2]]);
+          for (let a = 0; a < 3; a++) {
+            lo[a] = min(lo[a], v[a]);
+            hi[a] = max(hi[a], v[a]);
+          }
+        }
+        if (e.flames && p.flames !== false)
+          for (const f of e.flames)
+            flames.push({
+              p: rowsAt(d, o, f),
+              s: (f[3] || 0.2) * p.s,
+              cold: e.cold ? 1 : 0,
+              bowl: e.bowl || (f[3] || 0.2) > 0.15 ? 1 : 0,
+              col: e.col,
+              still: e.still,
+            });
+      });
+      const cc = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2],
+        role = g[0].role;
+      inst.push({
+        name: e.m,
+        kind: sway ? 'sway' : 'inst',
+        data: d,
+        n: g.length,
+        c: cc,
+        rad: hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2 + (sway ? 1.5 : 0),
+        lod: e.lod,
+        far: e.far,
+        two: sway || e.two ? true : undefined,
+        shadow: e.shadow === undefined ? !(role === 'spire' || role === 'path' || role === 'grow' || (role === 'floor' && e.h < 0.3)) : e.shadow,
+        noRefl: role === 'path' || (role === 'floor' && e.h < 0.5),
+        em: e.em === undefined ? 1.2 : e.em,
+        role,
+      });
+    }
+  }
+  yield;
+  const ao = shadeGround(lat, puts),
+    terr = yield* terrainMesh(lat, ao, T);
+  yield;
+
+  // what the room asked for, in world terms
+  const W = (x, z) => [cm(site.wx(x, z)), cm(site.wz(x, z))],
+    G3 = (x, z, y = 0) => {
+      const [a, b] = W(x, z);
+      let g = lat.at(a, b);
+      if (g !== g) g = n.y;
+      return [a, cm(g + y), b];
+    };
+  for (const f of c.flames) {
+    const p = G3(f.x, f.z, f.y);
+    flames.push({ p, s: f.s, cold: f.cold, bowl: f.s > 0.15 ? 1 : 0 });
+  }
+  if (c.rest && !c.beacons.length && n.r) {
+    // no one said where to rest: beside the way in, a little to the left
+    const a = c.in.yaw + 0.5;
+    c.beacons.push({ x: sin(a) * n.r * 0.6, z: cos(a) * n.r * 0.6, yaw: 0 });
+  }
+  out.node = {
+    foes: c.foes_.map(f => ({ id: f.id, p: G3(f.x, f.z), yaw: mr(f.yaw + n.yaw), o: f.o })),
+    items: c.items.map(f => ({ ...f, p: G3(f.x, f.z, f.y || 0) })),
+    signs: c.signs.map(f => ({ text: f.text, p: G3(f.x, f.z), yaw: mr(f.yaw + n.yaw) })),
+    lights: c.lights.map(f => ({ p: G3(f.p[0], f.p[2], f.p[1]), c: f.c, r: f.r })),
+    sounds: c.sounds.map(f => ({ name: f.name, p: G3(f.x, f.z, f.y) })),
+    triggers: c.triggers.map(f => ({ p: G3(f.x, f.z), r: f.r, fn: f.fn })),
+    beacons: c.beacons.map(f => ({ p: G3(f.x, f.z), yaw: mr(f.yaw + n.yaw) })),
+    npcs: c.npcs.map(f => ({ id: f.id, p: G3(f.x, f.z), yaw: mr(f.yaw + n.yaw) })),
+    hooks: c.hooks.map(f => ({ p: G3(f.x, f.z, f.y), r: f.r, kind: f.kind, on: f.on })),
+    curtains: c.curtains.map(f => ({ p: G3(f.x, f.z), yaw: mr(f.yaw + n.yaw), w: f.w, in: f.in })),
+    focus: c.focused ? { p: G3(c.focused.x, c.focused.z), h: c.focused.h } : null,
+  };
+  // the outline for the chart
+  out.outline = contour(lat, -0.1).map(l => l.filter((p, i) => i % 3 === 0 || i === l.length - 1).map(p => [cm(p[0]), cm(p[1])]));
+  out.terr = terr;
+  out.inst = inst;
+  out.flames = flames;
+  out.solids = solids;
+  out.posts = posts;
+  out.grids = walkGrids(lat);
+  out.count = puts.length;
+  out.lat = lat; // for the tests and pictures; the host does not send it on
+  out.puts = puts;
+  return out;
+}
+// straight through, for the worker and the tools
+function runAll(g) {
+  let r;
+  do r = g.next();
+  while (!r.done);
+  return r.value;
+}

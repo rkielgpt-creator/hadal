@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { is, open } from '../tools/opus/open.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'),
   ship = path.join(root, 'build/snd/ship'),
   ix = JSON.parse(fs.readFileSync(path.join(ship, 'index.json'))),
@@ -26,7 +27,18 @@ for (const [p, k] of Object.entries(ix.packs)) {
     files++;
     const [at, size, vol, , samples] = a;
     if (at + size > bin.length || size < 200) bad.push(`${p}/${n} is cut short`);
-    else if (bin[at] !== 0xff && bin.toString('latin1', at, at + 3) !== 'ID3') bad.push(`${p}/${n} is not an mp3`);
+    else if (is(bin.subarray(at, at + size))) {
+      // Opus (tools/opus/press.py): as long as the list says, its packets fill it to the last byte, and some of them are opened
+      const u = bin.subarray(at, at + size), long = Math.round((samples * 48000) / 44100);
+      let i = 8;
+      while (i < size) { const l = u[i++]; i += l > 251 ? l + 4 * u[i++] : l; }
+      if (i !== size) bad.push(`${p}/${n}: its packets do not fit`);
+      if (Math.abs(u.readUInt32LE(2) - long) > 1) bad.push(`${p}/${n} is ${u.readUInt32LE(2)} samples long and not ${long}`);
+      if (files % 9 === 0) {
+        const x = await open(u), most = x[0].reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+        if (!(most > 0.004 && most < 1.6) || x[0].length !== u.readUInt32LE(2)) bad.push(`${p}/${n} opens wrong: ${x[0].length} samples, the loudest ${most}`);
+      }
+    } else if (bin[at] !== 0xff && bin.toString('latin1', at, at + 3) !== 'ID3') bad.push(`${p}/${n} is neither Opus nor an mp3`);
     if (!(vol > 0 && vol < 12) || !(samples > 1000)) bad.push(`${p}/${n} has strange numbers`);
     for (const q of [n, n.replace(/(\D)\d+$/, '$1')]) {
       have.add(q);

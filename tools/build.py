@@ -43,12 +43,14 @@ for n in PACKS:dump(key(n),json.load(open(f'{R}/build/{n}.json')),open(f'{R}/bui
 f=f'{R}/assets/skins/materials.bin';z=open(f,'rb').read() if os.path.exists(f) else b'{}\n'
 if json.loads(z[:z.index(b'\n')]).get('of')==hashlib.sha1(open(f'{R}/src/core/textures.js','rb').read()).hexdigest()[:16]:open(f'{D}/data/materials.astc.bin','wb').write(z)
 else:STALE.append('materials')
+subprocess.run(['node',R+'/tools/press.mjs',D+'/data'],check=True) # packs for phones, and all of them as tight as they go
 if STALE:print('No pressed skins (phones unfold the JPEGs):',' '.join(STALE),'- far -a "astcenc python3-opencv python3-numpy" -g assets/skins python3 tools/astc.py')
 # sounds and voices each bring a folder of their own: an index.json and the files it names
 for d,src in (('audio',R+'/build/snd/ship'),('voice',R+'/build/voice/ship')):
     if os.path.exists(src+'/index.json'):
         os.makedirs(f'{D}/{d}',exist_ok=True)
         for f in sorted(os.listdir(src)):shutil.copy(f'{src}/{f}',f'{D}/{d}/{f}')
+if os.path.exists(D+'/audio/index.json'):subprocess.run(['node',R+'/tools/opus/apart.mjs',D+'/audio'],check=True)
 CARRY=[d for d in ('data','audio','voice') if os.path.isdir(f'{D}/{d}')]
 subprocess.run(['python3',R+'/tools/manifest.py'],check=True,stdout=subprocess.DEVNULL)
 ORDER=json.load(open(f'{R}/src/manifest.json'))['scripts']
@@ -58,6 +60,7 @@ for j in ORDER:
     s=open(f'{R}/src/{j}.js').read()
     if j=='sys/files':assert 'const SIZES = {};' in s;s=s.replace('const SIZES = {};','const SIZES = '+json.dumps(size)+';')
     open(f'{D}/js/{j}.js','w').write(s)
+subprocess.run(['node','--expose-internals',R+'/tools/plain.mjs',f'{D}/js'],check=True) # plain letters, no comments: Safari holds such a script once and not three times
 shutil.copy(f'{R}/src/ui/style.css',f'{D}/css/game.css')
 ui=open(f'{R}/src/ui/ui.js').read();m=ui[ui.index('const MARK'):ui.index('\n})();',ui.index('const MARK'))+6];mark=subprocess.run(['node','-e',m+'\nconsole.log(MARK())'],capture_output=True,text=True,check=True).stdout.strip()
 desc="Hadal is a short playable action game demo in the soulslike genre. A diver with an anchor for a sword fights eldritch sea creatures beneath an ocean that hangs overhead like a ceiling. A tutorial teaches striking, rolling, lantern parries and lock-on, then come a bell-wearing hermit crab and a two-phase boss, the Hadal Abbess. It is real-time 3D in deep teal and lantern gold, and plays with keyboard and mouse, a gamepad or twin on-screen joysticks."
@@ -91,7 +94,7 @@ one=html.replace('<link rel="stylesheet" href="css/game.css">','<meta name="appl
 one=re.sub(r'<meta name="claude:search"[^>]*>\n','',one).replace('<div id="peek">','<div id="peek" class="file">')
 text=lambda u:'\n'.join(lines(open(f'{D}/{u}','rb').read()))
 # it carries only the whole pictures, which every level can do with
-keep={u:n for u,n in size.items() if not u.endswith(('.half.bin','.astc.bin'))}
+keep={u:n for u,n in size.items() if not u.endswith(('.half.bin','.astc.bin')) and not u.startswith('data/l-')}
 data=''.join(f'<script type="text/plain" id="file:{u}">{text(u)}</script>\n' for u in keep)
 k=one.index('<script defer src="js/core/math.js">');e=one.index("<script>addEventListener('DOMContentLoaded'")
 one=one[:k]+data+''.join(f'<script data-js="js/{j}.js">\n{rd(f"js/{j}.js")}</script>\n' for j in ORDER)+one[e:]
@@ -100,5 +103,7 @@ assert 'src="' not in one.split('<script type="text/plain"')[0] and 'href="css' 
 open(f'{S}/Hadal.html','w').write(one);print('one file %.2f MB'%(os.path.getsize(f'{S}/Hadal.html')/1e6))
 # the light versions of the meshes have to come out of the packs that travel as they went in
 subprocess.run(['node',R+'/tests/thin.mjs'],check=True)
+# what a phone fetches of it keeps within its limits
+subprocess.run(['node',R+'/tests/size.mjs'],check=True)
 tot=sum(os.path.getsize(os.path.join(r,f)) for r,_,fs in os.walk(D) for f in fs)
 print('packs',' '.join(f'{n} {sum(v for k,v in size.items() if k.startswith("data/"+key(n)+"."))/1e6:.2f}' for n in PACKS),'|',' '.join(f'{d} {sum(v for k,v in size.items() if k.startswith(d+"/"))/1e6:.2f}' for d in CARRY));print('files',sum(len(f) for _,_,f in os.walk(D)),'total %.2f MB'%(tot/1e6))

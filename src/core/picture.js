@@ -48,7 +48,7 @@ class Picture {
   }
   // the same, pressed for the card (tools/astc.py): it goes up as it is, and stays a quarter as large. b: one line of text, then the levels, largest first
   static *pressed(b) {
-    const t = yield* Picture.lay(b);
+    const t = yield* Picture.lay(yield* Picture.loose(b));
     return Object.assign(Object.create(Picture.prototype), { size: t.w, t: t.t, target: t.target, free: t.free });
   }
   // what that line says
@@ -86,6 +86,22 @@ class Picture {
     if (i.close) i.close();
     return s;
   }
+  // As they travel (tools/press.mjs) the blocks are taken apart into sixteen planes, the first byte of every block, then every second one and so on, and those are deflated:
+  // seven bytes less in a hundred for nothing. z in the first line: how many there were
+  static *loose(b) {
+    const { z } = Picture.head(b);
+    if (!z) return b;
+    const at = b.indexOf(10) + 1,
+      p = yield* inflate(b.subarray(at), z),
+      n = z >> 4,
+      out = new Uint8Array(at + z);
+    out.set(b.subarray(0, at));
+    for (let i = 0; i < 16; i++) {
+      for (let j = i * n, e = j + n, o = at + i; j < e; j++, o += 16) out[o] = p[j];
+      yield;
+    }
+    return out;
+  }
   static image(blob) {
     // numbers, not a photograph: nobody may correct its colours
     return createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }).catch(() => createImageBitmap(blob));
@@ -105,7 +121,9 @@ const Materials = {
     try {
       const u = new URL(this.file(), document.baseURI).href,
         r = Files.dev ? await fetch(u) : (window.caches && (await caches.match(u))) || (await fetch(u, { cache: 'only-if-cached', mode: 'same-origin' }));
-      if (r && r.ok && !TEX.det) this.bytes = this.fits(new Uint8Array(await r.arrayBuffer()));
+      if (!r || !r.ok || TEX.det) return;
+      const g = Picture.loose(new Uint8Array(await r.arrayBuffer()));
+      for (let q = g.next(); ; q = g.next(await q.value)) if (q.done) return void (this.bytes = TEX.det ? null : this.fits(q.value));
     } catch (e) {} // not here: then later
   },
   // behind the loading page, at once
@@ -122,7 +140,7 @@ const Materials = {
   // in play, piece by piece (sys/work.js)
   *later() {
     if (this.done || !this.wanted()) return;
-    const b = this.fits(yield Files.bytes(this.file()));
+    const b = this.fits(yield* Picture.loose(yield Files.bytes(this.file())));
     if (!b) return;
     const t = yield* Picture.lay(b, gl.REPEAT),
       was = TEX.det;

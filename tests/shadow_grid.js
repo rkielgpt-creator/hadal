@@ -136,8 +136,10 @@ for (let i = 0; i < 40; i++) {
     if (i % 30 === 0 && ids.length) Wounds.sever(f, ids.shift());
     step(1);
     if (i % 3) continue;
-    const foes = new Set(G.foes.filter(g => g !== f).flatMap(g => g.acts || [g.act]));
-    R.actors = R.actors.filter(a => !foes.has(a));
+    // only him, her and what has come off her: whoever else happens to stand near throws a shadow of his own
+    const ours = new Set([...G.player.body.actors, ...(f.acts || [f.act]), ...Debris.pieces.map(q => q.act)]), theirs = new Set(G.foes.filter(g => g !== f).flatMap(g => g.cloths || []));
+    R.actors = R.actors.filter(a => ours.has(a));
+    R.cloths = R.cloths.filter(c => !theirs.has(c));
     R.render(G.player.pos);
     n++;
     small += S.page[2] > 1;
@@ -164,8 +166,8 @@ R.living = [];
 let cut = 0;
 for (let i = 0; i < 40; i++) {
   step(3);
-  const foes = new Set([...G.foes.flatMap(f => f.acts || [f.act]), ...Debris.pieces.map(q => q.act)]), wear = new Set(G.foes.flatMap(f => f.cloths || []));
-  R.actors = R.actors.filter(a => !foes.has(a));
+  const his = new Set(G.player.body.actors), wear = new Set(G.foes.flatMap(f => f.cloths || []));
+  R.actors = R.actors.filter(a => his.has(a));
   R.cloths = R.cloths.filter(c => !wear.has(c));
   R.render(G.player.pos);
   cut += S.page[2] > 1;

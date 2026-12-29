@@ -1,0 +1,2812 @@
+// ───────────────────────── wounds: where the blade truly met the body, and what it did there ─────────────────────────
+// Creatures say what they are made of with Wounds.body(id, {...}); everything else follows from the blow. See docs/WOUNDS.md
+// Bind space is the pose a body was modelled in. A wound is kept there, so it rides the skin however the body moves.
+const GORE_LINES = 64, // lines of the table that belong to bodies and pieces; under them the materials
+  GORE_H = 128,
+  GORE_W = 128,
+  WOUND_MAX = 16;
+// ───── what things are made of. c: colour of a fresh cut face, T: how thick it is before the inside shows (m), rag: how torn the rim, lip: how far it
+// rolls up (m), crack: how far cracks run (m), metal, rough, n: strength of its own relief, tex + s: detail layer and repeats a metre
+const MATTER = {
+  skin: { c: [0.5, 0.43, 0.38], T: 0.0035, rag: 0.3, lip: 0.009, rough: 0.35, n: 0.7, tex: 'FLESH', s: 7, soft: 1, sound: 'cutFlesh', old: 'hitFlesh' },
+  flesh: { c: [0.4, 0.16, 0.14], T: 0.002, rag: 0.36, lip: 0.008, rough: 0.25, n: 0.9, tex: 'FLESH', s: 7, soft: 1.2, sound: 'cutFlesh', old: 'hitFlesh' },
+  cloth: { c: [0.1, 0.09, 0.08], T: 0.003, rag: 0.75, lip: 0.004, rough: 0.95, n: 1.2, tex: 'WOOL', s: 6, soft: 1, sound: 'cutCloth', old: 'hitCloth' },
+  leather: { c: [0.3, 0.19, 0.12], T: 0.006, rag: 0.34, lip: 0.007, rough: 0.6, n: 0.8, tex: 'LEATHER', s: 6, soft: 0.8, sound: 'cutCloth', old: 'hitCloth' },
+  rope: { c: [0.42, 0.33, 0.21], T: 0.02, rag: 0.95, lip: 0.013, rough: 0.9, n: 1.8, tex: 'ROPE', s: 7, soft: 0.8, sound: 'cutRope', old: 'hitCloth' },
+  wood: { c: [0.46, 0.29, 0.15], T: 0.5, rag: 0.9, lip: 0.006, crack: 0.1, rough: 0.72, n: 1.7, tex: 'WOOD', s: 3, soft: 0.42, hard: 0.35, chips: 'splinter', sound: 'gashWood', old: 'hitWood' },
+  wax: { c: [0.8, 0.63, 0.38], T: 0.5, rag: 0.35, lip: 0.007, crack: 0.05, rough: 0.38, n: 0.7, tex: 'WAX', s: 4, soft: 0.9, chips: 'flake', sound: 'cutFlesh', old: 'hitCloth' },
+  tar: { c: [0.02, 0.016, 0.012], T: 0.03, rag: 0.2, lip: 0.012, rough: 0.12, n: 0.8, tex: 'TAR', s: 4, soft: 1.2, sound: 'cutFlesh', old: 'hitFlesh' },
+  shell: { c: [0.72, 0.66, 0.58], T: 0.013, rag: 0.8, lip: 0, crack: 0.13, rough: 0.4, n: 1.3, tex: 'NACRE', s: 5, soft: 0.42, hard: 0.6, chips: 'shard', sound: 'crackShell', old: 'hitShell' },
+  bone: { c: [0.72, 0.62, 0.46], T: 0.028, rag: 0.55, lip: 0, crack: 0.12, rough: 0.55, n: 1.6, tex: 'MARROW', s: 9, soft: 0.36, hard: 0.6, chips: 'shard', sound: 'crackBone', old: 'hitBone' },
+  stone: { c: [0.3, 0.31, 0.3], T: 0.5, rag: 0.85, lip: 0, crack: 0.14, rough: 0.9, n: 2.0, tex: 'STONE', s: 3, soft: 0.22, hard: 1, chips: 'stone', sound: 'crackStone', old: 'hitShell' },
+  glass: { c: [0.2, 0.32, 0.26], T: 0.01, rag: 0.7, lip: 0, crack: 0.34, rough: 0.06, n: 0.6, tex: 'GLASS', s: 3, soft: 0.4, hard: 0.7, chips: 'shard', sound: 'crackGlass', old: 'hitShell' },
+  iron: { c: [0.6, 0.64, 0.66], T: 0.0055, rag: 0.12, lip: 0.004, metal: 1, rough: 0.24, n: 0.35, tex: 'IRON', s: 9, soft: 0.2, hard: 1, hot: 1, chips: 'flake', sound: 'gougeMetal', old: 'hitMetal' },
+  bronze: { c: [0.92, 0.62, 0.3], T: 0.045, rag: 0.16, lip: 0.005, metal: 1, rough: 0.2, n: 0.4, tex: 'BRASS', s: 8, soft: 0.2, hard: 1, hot: 1, chips: 'flake', sound: 'gougeMetal', old: 'hitMetal' },
+  slag: { c: [0.05, 0.04, 0.035], T: 0.014, rag: 0.9, lip: 0, crack: 0.1, rough: 0.8, n: 2, tex: 'SLAG', s: 3, soft: 0.4, hard: 0.8, hot: 1, chips: 'stone', sound: 'crackStone', old: 'hitShell' },
+  silt: { c: [0.2, 0.19, 0.15], T: 0.5, rag: 0.8, lip: 0.004, rough: 0.98, n: 1, tex: 'SAND', s: 4, soft: 1.2, sound: 'cutCloth', old: 'hitCloth' },
+};
+// ───── what is under the surface. fat [r,g,b, how thick], flesh [r,g,b], deep [r,g,b, from what depth], glow [r,g,b] in the depth, roe how much of it
+const INSIDE = {
+  meat: { fat: [0.74, 0.55, 0.3, 0.009], flesh: [0.27, 0.028, 0.022], deep: [0.5, 0.42, 0.32, 0.05], rough: 0.26, sss: 0.5, coat: 0.8, n: 1.3, tex: 'FLESH', s: 8 },
+  drowned: { fat: [0.6, 0.62, 0.5, 0.009], flesh: [0.4, 0.05, 0.045], deep: [0.07, 0.009, 0.011, 0.042], glow: [0.012, 0.004, 0.003], roe: 0.85, eggs: [0.95, 0.62, 0.3], eggGlow: 0.06, rough: 0.2, sss: 0.8, coat: 1, n: 1.2, tex: 'FLESH', s: 8 },
+  blubber: { fat: [0.82, 0.68, 0.46, 0.05], flesh: [0.42, 0.07, 0.06], deep: [0.2, 0.02, 0.02, 0.09], rough: 0.2, sss: 0.9, coat: 1, n: 1.1, tex: 'SLIME', s: 5 },
+  jelly: { fat: [0.24, 0.42, 0.46, 0.014], flesh: [0.1, 0.24, 0.32], deep: [0.03, 0.1, 0.16, 0.05], glow: [0.03, 0.22, 0.34], rough: 0.08, sss: 1, coat: 1, n: 0.8, tex: 'MEMBRANE', s: 4 },
+  hollow: { fat: [0.02, 0.018, 0.016, 0.004], flesh: [0.004, 0.004, 0.004], deep: [0, 0, 0, 0.02], rough: 0.9, sss: 0, coat: 0, n: 0.5, tex: 'IRON', s: 6 },
+  wood: { fat: [0.4, 0.25, 0.13, 0.02], flesh: [0.26, 0.14, 0.065], deep: [0.07, 0.035, 0.018, 0.06], rough: 0.7, sss: 0.1, coat: 0, n: 1.8, tex: 'WOOD', s: 3 },
+  rope: { fat: [0.4, 0.31, 0.2, 0.02], flesh: [0.23, 0.17, 0.1], deep: [0.03, 0.022, 0.015, 0.06], rough: 0.9, sss: 0, coat: 0.1, n: 2, tex: 'ROPE', s: 8 },
+  wax: { fat: [0.85, 0.68, 0.42, 0.03], flesh: [0.72, 0.44, 0.2], deep: [0.4, 0.17, 0.06, 0.07], glow: [0.05, 0.02, 0.004], rough: 0.32, sss: 1, coat: 0.5, n: 0.7, tex: 'WAX', s: 4 },
+  marrow: { fat: [0.72, 0.6, 0.42, 0.012], flesh: [0.42, 0.08, 0.06], deep: [0.12, 0.012, 0.012, 0.05], rough: 0.4, sss: 0.5, coat: 0.7, n: 2, tex: 'MARROW', s: 9 },
+  stone: { fat: [0.3, 0.31, 0.3, 0.02], flesh: [0.22, 0.23, 0.23], deep: [0.1, 0.11, 0.11, 0.08], rough: 0.92, sss: 0, coat: 0, n: 2, tex: 'STONE', s: 3 },
+  slag: { fat: [0.05, 0.035, 0.03, 0.006], flesh: [0.1, 0.02, 0.008], deep: [0.3, 0.05, 0.01, 0.03], glow: [2.4, 0.5, 0.05], rough: 0.6, sss: 0, coat: 0, n: 1.8, tex: 'SLAG', s: 3 },
+  silt: { fat: [0.2, 0.19, 0.15, 0.02], flesh: [0.13, 0.125, 0.1], deep: [0.03, 0.03, 0.027, 0.05], rough: 1, sss: 0, coat: 0, n: 1, tex: 'SAND', s: 5 },
+  light: { fat: [0.4, 0.6, 0.62, 0.006], flesh: [0.2, 0.5, 0.55], deep: [0.1, 0.4, 0.5, 0.03], glow: [0.4, 2.0, 2.4], rough: 0.2, sss: 1, coat: 0.5, n: 0.5, tex: 'MEMBRANE', s: 4 },
+};
+// ───── which matter each detail layer is
+const LAYER_IS = {
+  STONE: 'stone', SAND: 'silt', BONE: 'bone', IRON: 'iron', BRASS: 'bronze', CLOTH: 'cloth', LEATHER: 'leather', SKIN: 'skin', SLIME: 'skin', REEF: 'shell',
+  WOOD: 'wood', NACRE: 'shell', MAIL: 'iron', KELP: 'leather', ROPE: 'rope', FLESH: 'flesh', GLASS: 'glass', FISHSKIN: 'leather', WAX: 'wax', TAR: 'tar', GILT: 'wood',
+  BARNACLE: 'shell', NET: 'rope', SLAG: 'slag', SOOT: 'stone', VELVET: 'cloth', WOOL: 'cloth', IVORY: 'bone', MARROW: 'bone', MOSS: 'leather', LEAF: 'leather',
+  OILSKIN: 'cloth', SILVER: 'bronze', MEMBRANE: 'flesh', PLASTER: 'stone', SCALE: 'skin',
+}; // prettier-ignore
+// ───── the table the shader reads
+const GoreTable = {
+  d: new Float32Array(GORE_W * GORE_H * 4),
+  lo: 0,
+  hi: GORE_H, // lines changed since the last upload
+  next: GORE_LINES,
+  used: new Uint8Array(GORE_LINES),
+  rows: {},
+  tex: null,
+  touch(r) {
+    if (r < this.lo) this.lo = r;
+    if (r >= this.hi) this.hi = r + 1;
+  },
+  take() {
+    for (let i = 0; i < GORE_LINES; i++)
+      if (!this.used[i]) {
+        this.used[i] = 1;
+        return i;
+      }
+    return -1;
+  },
+  free(i) {
+    if (i >= 0) this.used[i] = 0;
+  },
+  put(r, i, a, b, c, d) {
+    const o = (r * GORE_W + i) * 4,
+      t = this.d;
+    t[o] = a;
+    t[o + 1] = b;
+    t[o + 2] = c;
+    t[o + 3] = d;
+  },
+  row(key, fill) {
+    // one line per material, made the first time it is asked for
+    if (this.rows[key] === undefined) {
+      const r = this.next < GORE_H - 1 ? this.next++ : GORE_H - 1;
+      this.rows[key] = r;
+      fill(r);
+      this.touch(r);
+    }
+    return this.rows[key];
+  },
+  outer(m) {
+    const o = typeof m === 'string' ? MATTER[m] || MATTER.skin : m,
+      key = 'o' + (typeof m === 'string' ? m : JSON.stringify(m));
+    return this.row(key, r => {
+      this.put(r, 0, o.c[0], o.c[1], o.c[2], o.T);
+      this.put(r, 1, o.rag, o.lip || 0, 0, o.crack || 0);
+      this.put(r, 2, o.n, o.metal || 0, o.rough, max(0, LAYERS.indexOf(o.tex)));
+      this.put(r, 3, 0, 0, 0, o.s);
+    });
+  },
+  inner(m, sp) {
+    const base = typeof m === 'string' ? { is: m } : m,
+      o = { ...INSIDE[base.is || 'meat'], ...base };
+    return this.row('i' + JSON.stringify(base) + sp.is + sp.op, r => {
+      const D = INSIDE[base.is || 'meat'],
+        g = o.glow || [0, 0, 0],
+        e = o.eggs || [0.9, 0.6, 0.3];
+      this.put(r, 0, o.fat[0], o.fat[1], o.fat[2], o.fat[3] === undefined ? D.fat[3] : o.fat[3]);
+      this.put(r, 1, o.flesh[0], o.flesh[1], o.flesh[2], o.n);
+      this.put(r, 2, o.deep[0], o.deep[1], o.deep[2], o.deep[3] === undefined ? D.deep[3] : o.deep[3]);
+      this.put(r, 3, g[0], g[1], g[2], max(0, LAYERS.indexOf(o.tex)));
+      this.put(r, 4, o.rough, o.sss, o.coat, o.s);
+      this.put(r, 5, o.roe || 0, sp.op === undefined ? 0.9 : sp.op, sp.rough || 0.1, 0);
+      this.put(r, 6, e[0], e[1], e[2], o.eggGlow || 0);
+      const c = sp.c2 || [0, 0, 0, 0];
+      this.put(r, 7, c[0], c[1], c[2], c[3] === undefined ? 1 : c[3]);
+    });
+  },
+  upload() {
+    if (!this.tex) {
+      this.tex = texture({ w: GORE_W, h: GORE_H, ifmt: gl.RGBA32F, filter: gl.NEAREST });
+      this.lo = 0;
+      this.hi = GORE_H;
+    }
+    if (this.hi > this.lo) {
+      gl.activeTexture(gl.TEXTURE15);
+      gl.bindTexture(gl.TEXTURE_2D, this.tex.t);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, this.lo, GORE_W, this.hi - this.lo, gl.RGBA, gl.FLOAT, this.d, this.lo * GORE_W * 4);
+      this.lo = GORE_H;
+      this.hi = 0;
+    }
+    return this.tex;
+  },
+};
+// ───────────────────────── anatomy: what the processor needs to know about a skinned mesh, worked out once ─────────────────────────
+function anPositions(u16, n, h, lo, k, out) {
+  for (let i = 0, o = 0, p = 0; i < n; i++, o += h, p += 3) {
+    out[p] = lo[0] + u16[o] * k;
+    out[p + 1] = lo[1] + u16[o + 1] * k;
+    out[p + 2] = lo[2] + u16[o + 2] * k;
+  }
+}
+function anNormals(i16, n, h, out) {
+  for (let i = 0, o = 4, p = 0; i < n; i++, o += h, p += 3) {
+    let x = i16[o] / 32767,
+      y = i16[o + 1] / 32767;
+    const z = 1 - Math.abs(x) - Math.abs(y);
+    if (z < 0) {
+      const a = (1 - Math.abs(y)) * (x < 0 ? -1 : 1);
+      y = (1 - Math.abs(x)) * (y < 0 ? -1 : 1);
+      x = a;
+    }
+    const l = 127 / Math.sqrt(x * x + y * y + z * z);
+    out[p] = x * l;
+    out[p + 1] = y * l;
+    out[p + 2] = z * l;
+  }
+}
+function anDominant(u8, n, st, out) {
+  let nb = 0;
+  for (let i = 0, o = 20; i < n; i++, o += st) {
+    let b = u8[o],
+      w = u8[o + 4];
+    for (let k = 1; k < 4; k++)
+      if (u8[o + 4 + k] > w) {
+        w = u8[o + 4 + k];
+        b = u8[o + k];
+      }
+    out[i] = b;
+    if (b >= nb) nb = b + 1;
+  }
+  return nb;
+}
+function anRoot(p, a) {
+  while (p[a] !== a) {
+    p[a] = p[p[a]];
+    a = p[a];
+  }
+  return a;
+}
+function anJoin(ix, k, p) {
+  for (let i = 0; i < k; i += 3) {
+    const a = anRoot(p, ix[i]),
+      b = anRoot(p, ix[i + 1]),
+      c = anRoot(p, ix[i + 2]);
+    if (a !== b) p[a] = b;
+    if (c !== b) p[c] = b;
+  }
+}
+function anIslands(ix, k, n, out) {
+  // which closed shell each vertex belongs to
+  const p = new Uint32Array(n),
+    id = new Int32Array(n).fill(-1);
+  for (let i = 0; i < n; i++) p[i] = i;
+  anJoin(ix, k, p);
+  let c = 0;
+  for (let i = 0; i < n; i++) {
+    const r = anRoot(p, i);
+    if (id[r] < 0) id[r] = c++;
+    out[i] = id[r];
+  }
+  return c;
+}
+function anSort(ix, nt, dom, at, w, tb) {
+  for (let t = 0; t < nt; t++) at[dom[ix[t * 3]] + 1]++;
+  for (let b = 1; b < at.length; b++) at[b] += at[b - 1];
+  for (let b = 0; b < w.length; b++) w[b] = at[b];
+  for (let t = 0; t < nt; t++) tb[w[dom[ix[t * 3]]]++] = t * 3;
+}
+function anBalls(ix, k, dom, P, nb, L, H) {
+  for (let i = 0; i < k; i += 3) {
+    const b = dom[ix[i]] * 3;
+    for (let c = 0; c < 3; c++) {
+      const v = ix[i + c] * 3,
+        x = P[v],
+        y = P[v + 1],
+        z = P[v + 2];
+      if (x < L[b]) L[b] = x;
+      if (y < L[b + 1]) L[b + 1] = y;
+      if (z < L[b + 2]) L[b + 2] = z;
+      if (x > H[b]) H[b] = x;
+      if (y > H[b + 1]) H[b + 1] = y;
+      if (z > H[b + 2]) H[b + 2] = z;
+    }
+  }
+}
+function anNear(P, dom, n, x, y, z, bone) {
+  let b = 0,
+    bd = 1e9;
+  for (let i = 0, p = 0; i < n; i++, p += 3) {
+    if (bone >= 0 && dom[i] !== bone) continue;
+    const dx = P[p] - x,
+      dy = P[p + 1] - y,
+      dz = P[p + 2] - z,
+      d = dx * dx + dy * dy + dz * dz;
+    if (d < bd) {
+      bd = d;
+      b = i;
+    }
+  }
+  return b;
+}
+// how thick each separate part of it is, from its volume and its surface: a rope a centimetre, a body half a hand
+function anThick(ix, k, P, isl, ni) {
+  const V = new Float64Array(ni + 1),
+    A = new Float64Array(ni + 1),
+    C = new Float64Array((ni + 1) * 3),
+    T = new Float32Array(ni + 1);
+  for (let pass = 0; pass < 2; pass++) {
+    for (let i = 0; i < k; i += 3) {
+      const a = ix[i] * 3,
+        b = ix[i + 1] * 3,
+        c = ix[i + 2] * 3,
+        x = P[a],
+        y = P[a + 1],
+        z = P[a + 2],
+        ux = P[b] - x,
+        uy = P[b + 1] - y,
+        uz = P[b + 2] - z,
+        vx = P[c] - x,
+        vy = P[c + 1] - y,
+        vz = P[c + 2] - z,
+        nx = uy * vz - uz * vy,
+        ny = uz * vx - ux * vz,
+        nz = ux * vy - uy * vx,
+        j = isl[ix[i]],
+        o = j * 3;
+      if (pass) V[j] += ((x - C[o]) * nx + (y - C[o + 1]) * ny + (z - C[o + 2]) * nz) / 6;
+      else {
+        const q = Math.sqrt(nx * nx + ny * ny + nz * nz) / 2;
+        A[j] += q;
+        C[o] += (x + (ux + vx) / 3) * q;
+        C[o + 1] += (y + (uy + vy) / 3) * q;
+        C[o + 2] += (z + (uz + vz) / 3) * q;
+      }
+    }
+    if (!pass) for (let j = 0; j <= ni; j++) for (let c = 0; c < 3; c++) C[j * 3 + c] /= A[j] || 1;
+  }
+  for (let j = 0; j <= ni; j++) T[j] = A[j] > 0 ? Math.max(0.002, (2 * Math.abs(V[j])) / A[j]) : 1;
+  return T;
+}
+class Anatomy {
+  constructor(mesh) {
+    const d = mesh.cpu,
+      n = (this.n = d.n);
+    this.d = d;
+    this.u8 = new Uint8Array(d.ab);
+    this.pos = new Float32Array(n * 3);
+    this.nrm = new Int8Array(n * 3);
+    this.dom = new Uint8Array(n);
+    this.isl = null;
+  }
+  // worked out in short pieces, so it can be spread over frames
+  *steps() {
+    const { d, n } = this,
+      st = d.st,
+      nt = (d.k / 3) | 0;
+    anPositions(new Uint16Array(d.ab), n, st >> 1, d.lo, d.ext / 65535, this.pos);
+    yield;
+    anNormals(new Int16Array(d.ab), n, st >> 1, this.nrm);
+    yield;
+    const nb = (this.nb = anDominant(this.u8, n, st, this.dom));
+    yield;
+    // triangles sorted by the bone that moves them most, and a ball round each bone's share
+    this.to = new Uint32Array(nb + 1);
+    this.tb = new Uint32Array(nt);
+    anSort(d.ix, nt, this.dom, this.to, new Uint32Array(nb), this.tb);
+    yield;
+    this.ball = new Float32Array(nb * 4);
+    const L = new Float32Array(nb * 3).fill(1e9),
+      H = new Float32Array(nb * 3).fill(-1e9);
+    anBalls(d.ix, d.k, this.dom, this.pos, nb, L, H);
+    for (let b = 0; b < nb; b++) {
+      const o = b * 3;
+      if (H[o] < L[o]) continue;
+      for (let c = 0; c < 3; c++) this.ball[b * 4 + c] = (L[o + c] + H[o + c]) / 2;
+      this.ball[b * 4 + 3] = hypot(H[o] - L[o], H[o + 1] - L[o + 1], H[o + 2] - L[o + 2]) / 2 + 0.01;
+    }
+    yield;
+    this.islands();
+    yield;
+    if (n < 60000) this.web();
+  }
+  islands() {
+    if (!this.isl) {
+      this.isl = new Uint16Array(this.n);
+      this.ni = anIslands(this.d.ix, this.d.k, this.n, this.isl);
+      this.thick = anThick(this.d.ix, this.d.k, this.pos, this.isl, this.ni);
+    }
+    return this.isl;
+  }
+  // neighbours of each vertex along the skin, for things that run down it
+  web() {
+    if (this.wo) return;
+    const { n, d } = this,
+      ix = d.ix,
+      k = d.k,
+      o = (this.wo = new Uint32Array(n + 1));
+    for (let i = 0; i < k; i++) o[ix[i] + 1] += 2;
+    for (let i = 0; i < n; i++) o[i + 1] += o[i];
+    const w = o.slice(),
+      l = (this.wl = n > 65535 ? new Uint32Array(k * 2) : new Uint16Array(k * 2));
+    for (let i = 0; i < k; i += 3) {
+      const a = ix[i],
+        b = ix[i + 1],
+        c = ix[i + 2];
+      l[w[a]++] = b;
+      l[w[a]++] = c;
+      l[w[b]++] = c;
+      l[w[b]++] = a;
+      l[w[c]++] = a;
+      l[w[c]++] = b;
+    }
+  }
+  // now, whatever it costs
+  static of(mesh) {
+    if (!mesh.anat && mesh.cpu) {
+      const a = new Anatomy(mesh);
+      for (const _ of a.steps());
+      mesh.anat = a;
+    }
+    return mesh.anat || null;
+  }
+  // some time soon. True when it is there
+  static soon(mesh) {
+    if (mesh.anat || !mesh.cpu) return true;
+    if (typeof Work === 'undefined' || !Work.add) return !!Anatomy.of(mesh);
+    if (!mesh.anatJob) {
+      const a = new Anatomy(mesh);
+      mesh.anatJob = Work.add(a.steps()).then(() => (mesh.anat = mesh.anat || a));
+    }
+    return false;
+  }
+}
+// ───────────────────────── contact: the edge, swept through the posed body ─────────────────────────
+// gEdge holds the edge at up to 40 moments (hilt then tip, world). Each bone near it sees the edge in its own bind space, and its triangles are cut there:
+// no need to pose the skin at all. For every moment the first way in and the last way out are kept.
+const SWEEP = 40,
+  gEdge = new Float64Array(SWEEP * 6),
+  gEdgeL = new Float64Array(SWEEP * 6),
+  gHu = new Float64Array(SWEEP),
+  gHo = new Float64Array(SWEEP),
+  gHb = new Int32Array(SWEEP),
+  gHt = new Int32Array(SWEEP),
+  gHv = new Float64Array(SWEEP),
+  gHw = new Float64Array(SWEEP);
+function edgeToBone(B, o, K, S, L) {
+  const a = B[o],
+    b = B[o + 1],
+    c = B[o + 2],
+    tx = B[o + 3],
+    d = B[o + 4],
+    e = B[o + 5],
+    f = B[o + 6],
+    ty = B[o + 7],
+    g = B[o + 8],
+    h = B[o + 9],
+    i = B[o + 10],
+    tz = B[o + 11],
+    s = 1 / (a * a + d * d + g * g || 1);
+  for (let k = 0; k < K * 2; k++) {
+    const x = S[k * 3] - tx,
+      y = S[k * 3 + 1] - ty,
+      z = S[k * 3 + 2] - tz;
+    L[k * 3] = (a * x + d * y + g * z) * s;
+    L[k * 3 + 1] = (b * x + e * y + h * z) * s;
+    L[k * 3 + 2] = (c * x + f * y + i * z) * s;
+  }
+}
+function edgeNear(S, K, x, y, z, r) {
+  // does the swept edge come within r of a point?
+  for (let k = 0; k < K; k++) {
+    const o = k * 6,
+      dx = S[o + 3] - S[o],
+      dy = S[o + 4] - S[o + 1],
+      dz = S[o + 5] - S[o + 2],
+      px = x - S[o],
+      py = y - S[o + 1],
+      pz = z - S[o + 2];
+    let u = (px * dx + py * dy + pz * dz) / (dx * dx + dy * dy + dz * dz + 1e-9);
+    u = u < 0 ? 0 : u > 1 ? 1 : u;
+    const ex = px - dx * u,
+      ey = py - dy * u,
+      ez = pz - dz * u;
+    if (ex * ex + ey * ey + ez * ez < r * r) return true;
+  }
+  return false;
+}
+function cutTriangles(P, ix, tb, from, to, L, K, nx, ny, nz, nd, mar, bone, skip) {
+  for (let j = from; j < to; j++) {
+    const t = tb[j],
+      i0 = ix[t] * 3,
+      i1 = ix[t + 1] * 3,
+      i2 = ix[t + 2] * 3,
+      x0 = P[i0],
+      y0 = P[i0 + 1],
+      z0 = P[i0 + 2],
+      x1 = P[i1],
+      y1 = P[i1 + 1],
+      z1 = P[i1 + 2],
+      x2 = P[i2],
+      y2 = P[i2 + 1],
+      z2 = P[i2 + 2],
+      d0 = nx * x0 + ny * y0 + nz * z0 - nd,
+      d1 = nx * x1 + ny * y1 + nz * z1 - nd,
+      d2 = nx * x2 + ny * y2 + nz * z2 - nd;
+    if ((d0 > mar && d1 > mar && d2 > mar) || (d0 < -mar && d1 < -mar && d2 < -mar)) continue;
+    if (skip && skip[ix[t]]) continue;
+    const ax = x1 - x0,
+      ay = y1 - y0,
+      az = z1 - z0,
+      bx = x2 - x0,
+      by = y2 - y0,
+      bz = z2 - z0;
+    for (let k = 0; k < K; k++) {
+      const o = k * 6,
+        ox = L[o] - x0,
+        oy = L[o + 1] - y0,
+        oz = L[o + 2] - z0,
+        dx = L[o + 3] - L[o],
+        dy = L[o + 4] - L[o + 1],
+        dz = L[o + 5] - L[o + 2],
+        px = dy * bz - dz * by,
+        py = dz * bx - dx * bz,
+        pz = dx * by - dy * bx,
+        det = ax * px + ay * py + az * pz;
+      if (det < 1e-13 && det > -1e-13) continue;
+      const id = 1 / det,
+        u = (ox * px + oy * py + oz * pz) * id;
+      if (u < 0 || u > 1) continue;
+      const qx = oy * az - oz * ay,
+        qy = oz * ax - ox * az,
+        qz = ox * ay - oy * ax,
+        v = (dx * qx + dy * qy + dz * qz) * id;
+      if (v < 0 || u + v > 1) continue;
+      const w = (bx * qx + by * qy + bz * qz) * id;
+      if (w < 0 || w > 1) continue;
+      if (det > 0) {
+        if (w < gHu[k]) {
+          gHu[k] = w;
+          gHb[k] = bone;
+          gHt[k] = t;
+          gHv[k] = u;
+          gHw[k] = v;
+        }
+      } else if (w > gHo[k]) gHo[k] = w;
+    }
+  }
+}
+// ───────────────────────── one body's damage ─────────────────────────
+class Hide {
+  constructor(foe, act, def) {
+    this.foe = foe;
+    this.act = act;
+    this.mesh = act.mesh;
+    this.def = def;
+    this.an = Anatomy.of(act.mesh);
+    this.line = GoreTable.take();
+    this.on = false; // nothing has happened to it yet: it is drawn as before
+    this.n = 0;
+    this.w = [];
+    for (let i = 0; i < WOUND_MAX; i++) this.w.push(new Wound(this, i));
+    this.inner = GoreTable.inner(def.inside, def.blood);
+    this.bruise = def.bruise || [0.62, 0.5, 0.55];
+    this.dm = null;
+    this.gone = null;
+    this.k = this.k2 = 0;
+    this.v0 = 1e9;
+    this.v1 = 0;
+  }
+  // memory and buffers, made in a quiet moment before the fight (Wounds.ready)
+  prepare() {
+    if (this.dm) return;
+    const n = this.an.n,
+      m = this.mesh;
+    this.dm = new Uint8Array(n * 8);
+    this.ds = new Int8Array(this.dm.buffer);
+    this.vb = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.vb);
+    gl.bufferData(gl.ARRAY_BUFFER, this.dm, gl.DYNAMIC_DRAW);
+    this.vao = this.dress(m.mkvao(null, null, 0));
+    this.vao2 = m.k2 ? this.dress(m.mkvao(null, null, 1)) : null;
+  }
+  dress(v) {
+    gl.bindVertexArray(v);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.vb);
+    gl.enableVertexAttribArray(10);
+    gl.enableVertexAttribArray(11);
+    gl.vertexAttribPointer(10, 4, gl.BYTE, true, 8, 0);
+    gl.vertexAttribPointer(11, 4, gl.UNSIGNED_BYTE, true, 8, 4);
+    gl.bindVertexArray(null);
+    return v;
+  }
+  touched(a, b) {
+    if (a < this.v0) this.v0 = a;
+    if (b > this.v1) this.v1 = b;
+  }
+  flush() {
+    if (this.v1 <= this.v0) return;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.vb);
+    gl.bufferSubData(gl.ARRAY_BUFFER, this.v0 * 8, this.dm, this.v0 * 8, (this.v1 - this.v0) * 8);
+    this.v0 = 1e9;
+    this.v1 = 0;
+  }
+  // the renderer calls these two
+  bind(p) {
+    this.flush();
+    const b = this.spill;
+    p.set('uGT', GoreTable.upload()).set('uGR', this.line).set('uGN', this.n);
+    p.set('uGB', b.col[0], b.col[1], b.col[2], b.glow).set('uGC', this.bruise[0], this.bruise[1], this.bruise[2], this.inner);
+  }
+  draw(vao, n, lod) {
+    if (this.k) {
+      // something has come off: its own list of triangles
+      const l = lod && this.k2;
+      gl.bindVertexArray(l ? this.cut2 : this.cut);
+      Mesh.tris += (l ? this.k2 : this.k) / 3;
+      gl.drawElements(gl.TRIANGLES, l ? this.k2 : this.k, this.mesh.itype, 0);
+      for (const x of this.extra || []) {
+        gl.vertexAttrib4f(10, 0, 0, 0, 0);
+        gl.vertexAttrib4f(11, 0.24 * x.wet, 0.12, 0, 0);
+        x.mesh.draw();
+      }
+      return;
+    }
+    this.mesh.draw(lod && this.mesh.k2 ? this.vao2 : this.vao, n, lod);
+  }
+  free() {
+    GoreTable.free(this.line);
+    this.line = -1;
+    if (this.act.wnd === this) this.act.wnd = null;
+    if (!this.dm) return;
+    for (const v of [this.vao, this.vao2, this.cut, this.cut2]) if (v) gl.deleteVertexArray(v);
+    for (const b of [this.vb, this.cutB, this.cutB2]) if (b) gl.deleteBuffer(b);
+    for (const x of this.extra || []) x.mesh.free();
+    this.dm = null;
+  }
+  get spill() {
+    return this.smear || this.def.blood;
+  }
+  // bone matrix → offset in R.bones
+  at(b) {
+    return (this.act.row * MAXB + b) * 12;
+  }
+  toWorld(b, p, out = [0, 0, 0]) {
+    const B = R.bones,
+      o = this.at(b);
+    const x = p[0],
+      y = p[1],
+      z = p[2];
+    out[0] = B[o] * x + B[o + 1] * y + B[o + 2] * z + B[o + 3];
+    out[1] = B[o + 4] * x + B[o + 5] * y + B[o + 6] * z + B[o + 7];
+    out[2] = B[o + 8] * x + B[o + 9] * y + B[o + 10] * z + B[o + 11];
+    return out;
+  }
+  turnWorld(b, v, out = [0, 0, 0]) {
+    const B = R.bones,
+      o = this.at(b);
+    const x = v[0],
+      y = v[1],
+      z = v[2];
+    out[0] = B[o] * x + B[o + 1] * y + B[o + 2] * z;
+    out[1] = B[o + 4] * x + B[o + 5] * y + B[o + 6] * z;
+    out[2] = B[o + 8] * x + B[o + 9] * y + B[o + 10] * z;
+    return out;
+  }
+  turnBind(b, v, out = [0, 0, 0]) {
+    const B = R.bones,
+      o = this.at(b);
+    const x = v[0],
+      y = v[1],
+      z = v[2];
+    out[0] = B[o] * x + B[o + 4] * y + B[o + 8] * z;
+    out[1] = B[o + 1] * x + B[o + 5] * y + B[o + 9] * z;
+    out[2] = B[o + 2] * x + B[o + 6] * y + B[o + 10] * z;
+    return out;
+  }
+  // what the surface is made of at a triangle
+  matter(t, bone, p) {
+    const w = this.def.where,
+      i = this.an.d.ix[t],
+      l = LAYERS[this.an.u8[i * this.an.d.st + 7] & 63];
+    if (w) {
+      if (w.at) {
+        const m = w.at(p);
+        if (m) return m;
+      }
+      if (w.bone && w.bone[bone]) return w.bone[bone];
+      if (w.layer && w.layer[l]) return w.layer[l];
+    }
+    return LAYER_IS[l] || 'skin';
+  }
+  // where a vertex is now
+  posed(v) {
+    const P = this.an.pos;
+    return this.toWorld(this.an.dom[v], [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]]);
+  }
+  matterAt(v) {
+    const l = LAYERS[this.an.u8[v * this.an.d.st + 7] & 63];
+    return LAYER_IS[l] || 'skin';
+  }
+  // the vertex nearest a bind-space point, of one bone if it is given
+  near(p, bone) {
+    return anNear(this.an.pos, this.an.dom, this.an.n, p[0], p[1], p[2], bone === undefined ? -1 : bone);
+  }
+  mend(k) {
+    if (!this.on) return;
+    const e = 1 - k,
+      A = this.dm,
+      S = this.ds;
+    for (let i = 0; i < A.length; i += 8) {
+      for (let c = 0; c < 4; c++) S[i + c] *= e;
+      for (let c = 4; c < 8; c++) A[i + c] *= e;
+    }
+    this.touched(0, this.an.n);
+    for (const w of this.w)
+      if (w.on) {
+        w.W *= e;
+        w.L *= 0.5 + 0.5 * e;
+        w.D *= e;
+        w.wet *= e;
+        w.br *= e;
+        w.run = w.runTo = w.run * e;
+        if (w.W < 0.002) w.on = false;
+        w.write();
+      }
+    if (k >= 1 && !this.k) {
+      this.on = false;
+      this.n = 0;
+    }
+  }
+  // a wound to write into: a free one, or the oldest, which melts into the hide first
+  take() {
+    const cap = min(WOUND_MAX, Wounds.cap);
+    let w = null;
+    for (let i = 0; i < cap; i++) {
+      const q = this.w[i];
+      if (!q.on) {
+        w = q;
+        break;
+      }
+      if (!w || q.weight() < w.weight()) w = q;
+    }
+    if (w.on) w.melt();
+    this.n = max(this.n, w.i + 1);
+    this.on = true;
+    w.reset();
+    return w;
+  }
+}
+// ───────────────────────── one wound ─────────────────────────
+class Wound {
+  constructor(hide, i) {
+    this.h = hide;
+    this.i = i;
+    this.c = [0, 0, 0];
+    this.t = [1, 0, 0];
+    this.nn = [0, 0, 1];
+    this.g = [0, -1, 0];
+    this.on = false;
+    this.pw = [0, 0, 0];
+  }
+  reset() {
+    this.on = true;
+    this.L = this.W = this.D = 0.01;
+    this.bend = 0;
+    this.gape = 0; // how far the lips have parted
+    this.gv = 0;
+    this.age = 0;
+    this.heat = 0;
+    this.wet = 0;
+    this.dry = 0;
+    this.run = 0;
+    this.runTo = 0;
+    this.br = 0;
+    this.kind = 'cut';
+    this.seed = random();
+    this.set_ = false;
+    this.bone = 0;
+    this.matter = 'skin';
+    this.out = 0;
+    this.live = true;
+    this.drip = 0;
+    this.dent = this.dentR = 0;
+  }
+  weight() {
+    // what is lost least when it goes: small, old
+    return this.L * this.D * (this.live ? 9 : 1) * (1.4 - min(1, this.age / 40));
+  }
+  write() {
+    const T = GoreTable,
+      r = this.h.line,
+      k = this.i * 8,
+      m = MATTER[this.matter],
+      g = this.gape,
+      W = max(0.0015, this.W * g),
+      { c, t, nn: n } = this;
+    const R_ = max(this.L, this.W) * 1.25 + 0.05 + max(this.run * 1.02, (m.crack || 0) * 1.35);
+    T.put(r, k, c[0], c[1], c[2], this.on ? R_ : 0);
+    T.put(r, k + 1, t[0], t[1], t[2], this.L);
+    T.put(r, k + 2, n[0], n[1], n[2], W);
+    T.put(r, k + 3, this.D, this.bend, m.rag * (this.rag || 1), (m.lip || 0) * min(1.3, g));
+    T.put(r, k + 4, this.out, this.h.inner, this.seed, 0);
+    T.put(r, k + 5, this.g[0], this.g[1], this.g[2], this.run);
+    T.put(r, k + 6, this.heat, this.wet, this.dry, this.br);
+    T.touch(r);
+  }
+  // step the wound's own life: the skin springs apart, the edge cools, it runs, it dries
+  step(dt) {
+    this.age += dt;
+    let ch = false;
+    if (this.gape !== 1 || this.gv !== 0) {
+      const w = 34;
+      this.gv += ((1 - this.gape) * w * w - 2 * 0.42 * w * this.gv) * dt;
+      this.gape += this.gv * dt;
+      if (abs(1 - this.gape) < 0.004 && abs(this.gv) < 0.05) {
+        this.gape = 1;
+        this.gv = 0;
+      }
+      ch = true;
+    }
+    if (this.heat > 0) {
+      this.heat = max(0, this.heat - dt * (this.heat > 0.4 ? 1.6 : 0.5));
+      ch = true;
+    }
+    if (this.run < this.runTo) {
+      this.run = min(this.runTo, this.run + dt * (0.03 + 0.4 * (this.runTo - this.run)));
+      if (this.age < 2.5) this.fall(1 - exp(-3 * dt));
+      ch = true;
+    }
+    if (this.age > 6 && this.dry < 1) {
+      this.dry = min(1, this.dry + dt / 40);
+      this.wet = max(0.12, this.wet - dt / 50);
+      ch = true;
+    }
+    if (this.drip && this.wet > 0.15 && (this.drip -= dt) <= 0) {
+      // one more drop from the lowest edge of it. They come slower and slower
+      this.drip = (0.25 + this.age * 0.16) * rnd(0.7, 1.5) * (this.age > 25 ? 1e3 : 1);
+      const p = this.h.toWorld(this.bone, vmad(this.c, this.g, this.run * rnd(0.5, 0.95)), this.pw);
+      Spill.bead(Spill.id(this.h.def.blood), p[0], p[1], p[2], 0, -0.1, 0, rnd(0.005, 0.0085) * (this.h.def.blood.thick || 1), 3);
+    }
+    if (!this.live && !this.set_ && this.gape > 0.85) {
+      this.set_ = true;
+      pressWound(this.h, this);
+    }
+    if (ch) this.write();
+  }
+  // which way is down, as this bone sees it
+  fall(k) {
+    const g = this.h.turnBind(this.bone, WDOWN, this.pw);
+    for (let i = 0; i < 3; i++) this.g[i] = lerp(this.g[i], g[i], k);
+    const l = 1 / (vlen(this.g) || 1);
+    for (let i = 0; i < 3; i++) this.g[i] *= l;
+  }
+  world(out) {
+    return this.h.toWorld(this.bone, this.c, out);
+  }
+  // too many: this one goes into the hide for good as a ragged sore, and its place is free
+  melt() {
+    paintWound(this.h, this);
+    this.on = false;
+    this.write();
+  }
+}
+const WDOWN = [0, -1, 0];
+// the skin itself moves: hollowed where it was struck, raised in lips along the cut. Goes into the body's own vertex list, so it costs nothing to keep
+function bumpAt(x, y, L, W, D, lip, dent, dr) {
+  const u = y / L,
+    v = x / W,
+    r2 = u * u + v * v;
+  let o = 0;
+  if (dent > 0) {
+    const q = (x * x + y * y * 0.6) / (dr * dr);
+    if (q < 1) o -= dent * (1 - q) * (1 - q);
+    else if (q < 2.2) o += dent * 0.16 * (q - 1) * (2.2 - q) * 2;
+  }
+  if (r2 < 1) o -= Math.min(D * 0.3, W * 0.7) * (1 - r2);
+  if (lip > 0 && u > -1.3 && u < 1.3) {
+    const e = (Math.sqrt(r2) - 1) * W,
+      q = (e - W * 0.35) / (W * 0.75 + 0.004);
+    o += lip * Math.exp(-q * q) * (1 - Math.min(1, (u * u) / 1.6));
+  }
+  return o;
+}
+function push8(A, i, d) {
+  const v = A[i] + d;
+  A[i] = v > 127 ? 127 : v < -127 ? -127 : v;
+}
+// W_: c, t, n of the wound, then L W D bend lip dent dr R
+const gPW = new Float64Array(20),
+  gPR = [0, 0];
+function pressSkin(P, N, n, A, W_, isl, thick) {
+  const cx = W_[0],
+    cy = W_[1],
+    cz = W_[2],
+    tx = W_[3],
+    ty = W_[4],
+    tz = W_[5],
+    nx = W_[6],
+    ny = W_[7],
+    nz = W_[8],
+    L = W_[9],
+    W = W_[10],
+    D = W_[11],
+    bend = W_[12],
+    lip = W_[13],
+    dent = W_[14],
+    dr = W_[15],
+    R2 = W_[16] * W_[16],
+    sx = ny * tz - nz * ty,
+    sy = nz * tx - nx * tz,
+    sz = nx * ty - ny * tx,
+    e = 0.003;
+  let lo = 1e9,
+    hi = -1;
+  for (let i = 0, p = 0; i < n; i++, p += 3) {
+    const dx = P[p] - cx,
+      dy = P[p + 1] - cy,
+      dz = P[p + 2] - cz;
+    if (dx * dx + dy * dy + dz * dz > R2) continue;
+    if (dx * nx + dy * ny + dz * nz < -D - 0.03 || N[p] * nx + N[p + 1] * ny + N[p + 2] * nz < 12) continue;
+    const y = dx * tx + dy * ty + dz * tz,
+      x = dx * sx + dy * sy + dz * sz - bend * (y * y - L * L * 0.33),
+      a = i * 8,
+      o0 = bumpAt(x, y, L, W, D, lip, dent, dr),
+      // nothing is pressed in further than half of what it is thick, or a buckle would turn inside out
+      th = thick ? thick[isl[i]] * 0.5 : 1,
+      had = A[a] / 793.75,
+      o = o0 + had < -th ? Math.min(0, -th - had) : o0;
+    if (o > -0.0004 && o < 0.0004) continue;
+    const s1 = 9525 * (o === o0 ? 1 : o / o0),
+      gx = (bumpAt(x + e, y, L, W, D, lip, dent, dr) - bumpAt(x - e, y, L, W, D, lip, dent, dr)) * s1,
+      gy = (bumpAt(x, y + e, L, W, D, lip, dent, dr) - bumpAt(x, y - e, L, W, D, lip, dent, dr)) * s1;
+    push8(A, a, Math.round(o * 793.75));
+    push8(A, a + 1, Math.round(-(gx * sx + gy * tx)));
+    push8(A, a + 2, Math.round(-(gx * sy + gy * ty)));
+    push8(A, a + 3, Math.round(-(gx * sz + gy * tz)));
+    if (i < lo) lo = i;
+    if (i > hi) hi = i;
+  }
+  gPR[0] = lo;
+  gPR[1] = hi;
+}
+function pressWound(h, w) {
+  const m = MATTER[w.matter],
+    dent = w.dent || 0,
+    dr = w.dentR || 0.08;
+  for (let c = 0; c < 3; c++) {
+    gPW[c] = w.c[c];
+    gPW[3 + c] = w.t[c];
+    gPW[6 + c] = w.nn[c];
+  }
+  gPW[9] = w.L;
+  gPW[10] = w.W;
+  gPW[11] = w.D;
+  gPW[12] = w.bend;
+  gPW[13] = (m.lip || 0) * (m.metal ? 0.6 : 1.1);
+  gPW[14] = dent;
+  gPW[15] = dr;
+  gPW[16] = max(w.L * 1.35, w.W * 3 + 0.02, dent > 0 ? dr * 1.5 : 0);
+  pressSkin(h.an.pos, h.an.nrm, h.an.n, h.ds, gPW, h.an.isl, h.an.thick);
+  if (gPR[1] >= gPR[0]) h.touched(gPR[0], gPR[1] + 1);
+}
+function scorchSkin(h, bone, c, r, k) {
+  const { pos: P, dom, n } = h.an,
+    A = h.dm;
+  let lo = 1e9,
+    hi = -1;
+  for (let i = 0, p = 0; i < n; i++, p += 3) {
+    if (dom[i] !== bone) continue;
+    const dx = P[p] - c[0],
+      dy = P[p + 1] - c[1],
+      dz = P[p + 2] - c[2],
+      d = Math.sqrt(dx * dx + dy * dy + dz * dz) / r;
+    if (d > 1) continue;
+    const o = i * 8 + 4,
+      q = (1 - d) * (0.7 + 0.6 * Math.sin(P[p] * 71 + P[p + 1] * 53) * Math.sin(P[p + 2] * 67)) * k * 255;
+    A[o + 3] = Math.min(255, A[o + 3] + Math.max(0, q));
+    A[o] *= 0.4;
+    if (i < lo) lo = i;
+    if (i > hi) hi = i;
+  }
+  if (hi >= lo) h.touched(lo, hi + 1);
+}
+// put fluid (0), stain (1), ruin (2) or scorch (3) on the skin round a bind-space point
+function paintSkin(h, c, r, ch, k, nx = 0, ny = 0, nz = 0) {
+  const { pos: P, nrm: N, n } = h.an,
+    A = h.dm,
+    r2 = r * r;
+  let lo = 1e9,
+    hi = -1;
+  for (let i = 0, p = 0; i < n; i++, p += 3) {
+    const dx = P[p] - c[0],
+      dy = P[p + 1] - c[1],
+      dz = P[p + 2] - c[2],
+      d = dx * dx + dy * dy + dz * dz;
+    if (d > r2) continue;
+    if (nx * N[p] + ny * N[p + 1] + nz * N[p + 2] < 0) continue;
+    const q = 1 - d / r2,
+      o = i * 8 + 4 + ch,
+      v = A[o] + k * 255 * q * q;
+    A[o] = v > 255 ? 255 : v;
+    if (i < lo) lo = i;
+    if (i > hi) hi = i;
+  }
+  if (hi >= lo) h.touched(lo, hi + 1);
+}
+function paintWound(h, w) {
+  const { pos: P, n } = h.an,
+    A = h.dm,
+    c = w.c,
+    t = w.t,
+    q = w.nn,
+    sx = q[1] * t[2] - q[2] * t[1],
+    sy = q[2] * t[0] - q[0] * t[2],
+    sz = q[0] * t[1] - q[1] * t[0],
+    R2 = (w.L * 1.3) ** 2,
+    W = max(w.W, 0.012);
+  let lo = 1e9,
+    hi = -1;
+  for (let i = 0, p = 0; i < n; i++, p += 3) {
+    const dx = P[p] - c[0],
+      dy = P[p + 1] - c[1],
+      dz = P[p + 2] - c[2];
+    if (dx * dx + dy * dy + dz * dz > R2) continue;
+    if (dx * q[0] + dy * q[1] + dz * q[2] < -w.D) continue;
+    const u = (dx * t[0] + dy * t[1] + dz * t[2]) / w.L,
+      v = (dx * sx + dy * sy + dz * sz) / W,
+      r = 1.5 - u * u - v * v * 0.8;
+    if (r <= 0) continue;
+    const o = i * 8 + 4,
+      k = min(1, w.D / 0.04);
+    A[o + 2] = min(255, A[o + 2] + r * 210 * (0.5 + 0.5 * k));
+    A[o + 1] = min(255, A[o + 1] + r * 80);
+    if (i < lo) lo = i;
+    if (i > hi) hi = i;
+  }
+  if (hi >= lo) h.touched(lo, hi + 1);
+}
+// ───────────────────────── a blow, from the first touch until the edge has left the body ─────────────────────────
+class Blow {
+  constructor() {
+    this.px = new Float32Array(3 * 64); // where the edge went in, bind space, in order
+    this.nx = new Float32Array(3 * 64);
+    this.dp = new Float32Array(64);
+    this.on = false;
+    this.pl = [0, 0, 0];
+    this.mv = [0, 0, 0];
+    this.p = [0, 0, 0];
+    this.v = [0, 0, 0];
+    this.n = [0, 0, 0];
+  }
+  start(foe, hide, o) {
+    this.told = this.hung = false;
+    this.pa = this.pb = null;
+    this.owed = 0;
+    this.sever = this.cleave = null;
+    this.foe = foe;
+    this.hide = hide;
+    this.o = o;
+    this.m = 0;
+    this.on = true;
+    this.t = 0;
+    this.idle = 0;
+    this.w = null;
+    this.bone = -1;
+    this.cuts = 0;
+    this.last = this.last2 = -1; // the ropes of liquid it is drawing out
+    this.far = 0;
+    this.k = Spill.id(hide.def.blood);
+  }
+  // take the contacts now lying in gHu, gHb… and carry the cut on along them
+  follow(K, len, dt) {
+    const h = this.hide,
+      an = h.an,
+      P = an.pos,
+      N = an.nrm,
+      ix = an.d.ix;
+    let got = 0;
+    for (let k = 0; k < K; k++) {
+      if (gHu[k] > 1) continue;
+      const t = gHt[k],
+        i0 = ix[t] * 3,
+        i1 = ix[t + 1] * 3,
+        i2 = ix[t + 2] * 3,
+        u = gHv[k],
+        v = gHw[k],
+        q = 1 - u - v,
+        x = P[i0] * q + P[i1] * u + P[i2] * v,
+        y = P[i0 + 1] * q + P[i1 + 1] * u + P[i2 + 1] * v,
+        z = P[i0 + 2] * q + P[i1 + 2] * u + P[i2 + 2] * v,
+        m = this.m,
+        j = (m - 1) * 3;
+      got++;
+      if (m) {
+        const d = hypot(x - this.px[j], y - this.px[j + 1], z - this.px[j + 2]);
+        if (d < 0.005 || (this.o.kind === 'stab' && this.w)) {
+          // a thrust goes on in where it began
+          this.dp[m - 1] = max(this.dp[m - 1], min(1 - gHu[k], max(0.05, gHo[k] - gHu[k])) * len);
+          continue;
+        }
+        if (d > 0.1) this.close(); // it has gone on into another part of the body
+      }
+      if (this.m >= 64) continue;
+      const o = this.m * 3;
+      this.px[o] = x;
+      this.px[o + 1] = y;
+      this.px[o + 2] = z;
+      for (let a = 0; a < 3; a++) this.nx[o + a] = (N[i0 + a] * q + N[i1 + a] * u + N[i2 + a] * v) / 127;
+      this.dp[this.m] = min(1 - gHu[k], gHo[k] > gHu[k] ? gHo[k] - gHu[k] : 1) * len;
+      if (this.m === 0) {
+        this.bone = gHb[k];
+        this.tri = t;
+        this.matter = h.matter(t, gHb[k], [x, y, z]);
+      }
+      this.m++;
+      this.at = gHu[k];
+      this.shed(k, o);
+    }
+    if (got) {
+      this.idle = 0;
+      this.fit();
+      if (!this.hung && this.m > 1) this.threads();
+    } else if ((this.idle += dt) > 0.05 && this.m) this.close();
+    return got;
+  }
+  // what the edge throws up as it goes: drops and a rope drawn out of soft things, sparks and grit off hard ones
+  shed(k, at) {
+    const M = MATTER[this.matter],
+      o = this.o,
+      j = k * 6,
+      u = gHu[k],
+      f = 1 / (o.dt || 1 / 60),
+      p = this.p,
+      v = this.v,
+      n = this.hide.turnWorld(this.bone, [this.nx[at], this.nx[at + 1], this.nx[at + 2]], this.n);
+    for (let c = 0; c < 3; c++) {
+      p[c] = gEdge[j + c] + (gEdge[j + 3 + c] - gEdge[j + c]) * u;
+      v[c] = lerp(o.va[c], o.vb[c], u) * f;
+    }
+    const sp = vlen(v),
+      cl = sp > 11 ? 11 / sp : 1;
+    for (let c = 0; c < 3; c++) v[c] *= cl;
+    if (this.m === 1 && !this.told) {
+      this.told = true; // where it first touched: everything else about the hit is told from here
+      o.p = p.slice();
+      o.n = n.slice();
+      o.v = v.slice();
+      o.speed = sp;
+      o.matter = this.matter;
+      o.bone = this.bone;
+    }
+    if (M.hard > 0.5) {
+      if (M.metal || M.hot) FX.sparks(p, M.metal ? 5 : 2, vnorm(vadd(vmul(n, 0.6), vmul(v, 0.12))), [3.4, 1.9, 0.7], 5 + min(6, sp * 0.4));
+      Debris.throwChips(p, n, this.matter, 1, null, v);
+      return;
+    }
+    if (M.chips) Debris.throwChips(p, n, this.matter, 1, null, v);
+    const s = this.hide.def.blood;
+    if (Wounds.level === 'none' || !s.run) return;
+    const less = Wounds.level === 'less';
+    this.far += 1;
+    // the rope keeps the shape of the stroke: neighbours leave at nearly the same speed, swelling and thinning slowly along it
+    const w = this.far * 0.45 + this.k,
+      a = 0.1 + 0.035 * sin(w * 1.3 + o.power * 7),
+      e = 1 + 0.35 * sin(w * 0.8);
+    if (!less)
+      this.last = Spill.rope(
+        this.last,
+        this.k,
+        p,
+        [v[0] * a + n[0] * 1.5 * e, v[1] * a + n[1] * 1.2 * e + 0.9 + 0.3 * sin(w), v[2] * a + n[2] * 1.5 * e],
+        (0.0135 + 0.006 * sin(w * 2.1)) * (s.thick || 1) * (0.8 + 0.35 * o.power),
+        2.4,
+      );
+    if (!less && o.power > 0.9)
+      this.last2 = Spill.rope(this.last2, this.k, p, [v[0] * a * 1.7 + n[0] * 0.8, v[1] * a * 1.7 + 1.7 + 0.5 * cos(w * 0.7), v[2] * a * 1.7 + n[2] * 0.8], (0.008 + 0.004 * cos(w * 1.7)) * (s.thick || 1), 2.4);
+    Spill.burst(p, vnorm([v[0] * 0.13 + n[0], v[1] * 0.13 + n[1] + 0.35, v[2] * 0.13 + n[2]]), { blood: s, amount: 0.22 * o.power, speed: 1.4 + sp * 0.13, wide: 0.42 });
+  }
+  // the best single wound through all the places it has been
+  fit() {
+    const h = this.hide,
+      m = this.m,
+      X = this.px,
+      Y = this.nx,
+      o = this.o;
+    if (!m) return;
+    if (!this.w) {
+      if (this.cuts > (o.kind === 'stab' ? 0 : 3)) return;
+      this.w = h.take();
+      this.w.bone = this.bone;
+      this.w.matter = this.matter;
+      this.w.out = GoreTable.outer(this.matter);
+      this.cuts++;
+    }
+    const w = this.w,
+      M = MATTER[this.matter],
+      e = (m - 1) * 3;
+    let nx = 0,
+      ny = 0,
+      nz = 0,
+      dmx = 0,
+      len = 0;
+    for (let i = 0; i < m; i++) {
+      nx += Y[i * 3];
+      ny += Y[i * 3 + 1];
+      nz += Y[i * 3 + 2];
+      dmx = max(dmx, this.dp[i]);
+      if (i) len += hypot(X[i * 3] - X[i * 3 - 3], X[i * 3 + 1] - X[i * 3 - 2], X[i * 3 + 2] - X[i * 3 - 1]);
+    }
+    // the middle of the path, by its length
+    let s = len / 2,
+      c = w.c,
+      i = 1;
+    vcopy(c, X);
+    for (; i < m; i++) {
+      const a = i * 3,
+        d = hypot(X[a] - X[a - 3], X[a + 1] - X[a - 2], X[a + 2] - X[a - 1]);
+      if (d >= s || i === m - 1) {
+        const f = d > 1e-6 ? min(1, s / d) : 0;
+        for (let k = 0; k < 3; k++) c[k] = lerp(X[a - 3 + k], X[a + k], f);
+        break;
+      }
+      s -= d;
+    }
+    // across the cut lies the normal of the plane the edge moved in
+    const pl = h.turnBind(this.bone, o.pl, this.pl),
+      mv = h.turnBind(this.bone, o.mv, this.mv);
+    let n = vnorm([nx, ny, nz]),
+      t = [X[e] - X[0], X[e + 1] - X[1], X[e + 2] - X[2]];
+    const run = vlen(t),
+      stab = o.kind === 'stab',
+      nick = !stab && run < 0.014; // barely touched, or only just begun
+    if (stab) t = h.turnBind(this.bone, o.ed, [0, 0, 0]);
+    else if (nick) t = mv.slice();
+    let ob = vdot(n, pl);
+    if (!stab && abs(ob) < 0.75) {
+      t = vmad(t, pl, -vdot(t, pl)); // stays in the plane, so a slanting cut slants
+      n = vnorm(vmad(n, pl, -ob * 0.8));
+    }
+    t = vnorm(vmad(t, n, -vdot(t, n)));
+    vcopy(w.t, t);
+    vcopy(w.nn, n);
+    const sx = vcross(n, t);
+    // how curved the path was
+    let ax = 0,
+      ay = 0,
+      sxy = 0,
+      syy = 0;
+    if (m > 4 && !stab) {
+      for (let i = 0; i < m; i++) {
+        const a = i * 3,
+          p = [X[a] - c[0], X[a + 1] - c[1], X[a + 2] - c[2]],
+          y = vdot(p, t);
+        ax += vdot(p, sx);
+        ay += y * y;
+      }
+      ax /= m;
+      ay /= m;
+      for (let i = 0; i < m; i++) {
+        const a = i * 3,
+          p = [X[a] - c[0], X[a + 1] - c[1], X[a + 2] - c[2]],
+          y = vdot(p, t),
+          q = y * y - ay;
+        sxy += (vdot(p, sx) - ax) * q;
+        syy += q * q;
+      }
+    }
+    // size: how much of the edge was in it, what it met, how hard it was swung
+    const soft = M.soft * (h.def.tough || 1),
+      pw = o.power,
+      deep = min(dmx, (stab ? 0.13 : nick ? 0.016 : 0.042) * soft * pw * (0.75 + 0.5 * w.seed));
+    w.kind = stab ? 'stab' : o.kind || 'cut';
+    w.D = max(0.006, deep);
+    if (stab) {
+      w.L = 0.034 + 0.012 * pw;
+      w.W = (0.008 + 0.006 * pw) * min(1.4, 0.6 + 0.5 * soft);
+      w.bend = 0;
+    } else {
+      w.L = run / 2 + 0.012 + w.D * 0.5;
+      w.bend = clamp(syy > 1e-12 ? sxy / syy : 0, -0.35 / w.L, 0.35 / w.L);
+      // skin gapes when it is cut across the limb, and lies nearly closed when cut along it
+      const along = abs(vdot(t, this.grain()));
+      w.W = clamp((0.009 + 0.4 * w.D) * lerp(1.25, 0.75, along * along) * (M.metal ? 0.5 : 1), 0.004, 0.042);
+    }
+    w.write();
+  }
+  grain() {
+    // which way the limb runs: long axis of the ball of triangles of this bone, roughly up the body
+    const b = this.foe && this.foe.rig && this.foe.rig.b,
+      j = this.bone;
+    if (b && b[j] && b[j][3] !== undefined && b[j][3] >= 0) return vnorm(vsub(b[j], b[b[j][3]]));
+    return [0, 1, 0];
+  }
+  // the edge has left it: let the wound spring open and start to run
+  close() {
+    const w = this.w;
+    this.m = 0;
+    if (!w) return;
+    this.w = null;
+    if (this.sever && (w.bone === this.sever.at || !this.sever.def.bone)) {
+      const q = this.sever;
+      this.sever = null;
+      if (BodyParts.off(this.foe, this.hide, q.def, { c: w.c.slice(), n: this.pl.slice(), bone: w.bone, matter: w.matter, v: this.o.v, h: q.h })) {
+        w.on = false;
+        w.write();
+        return;
+      }
+    }
+    const M = MATTER[w.matter],
+      h = this.hide,
+      s = h.spill;
+    w.live = false;
+    w.gape = 0.35;
+    w.gv = 14;
+    w.br = M.metal || M.hard > 0.5 ? 0 : 0.9;
+    w.heat = M.hot ? 1 : 0;
+    const through = w.D > M.T; // did it get past the outside?
+    if (through && s.run) {
+      w.wet = min(1, 0.35 + w.D * 14);
+      w.fall(1);
+      w.runTo = clamp((0.05 + w.D * 6.5) * s.run * (0.65 + 0.7 * w.seed), 0, 0.6);
+    }
+    if (this.cleave) {
+      const q = this.cleave,
+        f = this.foe;
+      this.cleave = null;
+      if (BodyParts.cleave(f, h, q.p, q.n, { bone: w.bone, matter: w.matter, v: this.o.v })) {
+        w.on = false;
+        w.write();
+        if (f.onLose) f.onLose({ id: 'half' }, q.h);
+        return;
+      }
+    }
+    if (this.o.dent) {
+      w.dent = this.o.dent;
+      w.dentR = this.o.dentR;
+    }
+    w.write();
+    if (through) this.drain(w, s);
+    if (this.o.onWound) this.o.onWound(w);
+  }
+  // threads between the blade and the wound it is making: they stretch as it goes on, and part
+  threads() {
+    const o = this.o,
+      w = this.w,
+      s = this.hide.def.blood,
+      h = this.hide;
+    this.hung = true;
+    if (!w || !o.blade || s.hold < 0.05 || Wounds.level !== 'full' || MATTER[this.matter].hard > 0.5) return;
+    const n = 2 + (s.hold > 0.3 ? 1 : 0) + (o.power > 1.4 ? 1 : 0),
+      b = this.bone,
+      m = this.m - 1;
+    for (let i = 0; i < n; i++) {
+      const u = clamp((this.at || 0.6) + rnd(-0.1, 0.16), 0.1, 1),
+        k = max(0, m - i * 2) * 3,
+        c = [this.px[k], this.px[k + 1], this.px[k + 2]];
+      Spill.tie(
+        out => vcopy(out, o.blade(u)),
+        out => h.line >= 0 && h.toWorld(b, c, out),
+        s,
+        rnd(0.0045, 0.0085) * (s.thick || 1),
+        0.62,
+      );
+    }
+  }
+  // the edge has left: a spurt follows, then it runs and drips
+  drain(w, s) {
+    const o = this.o,
+      soft = !(MATTER[w.matter].hard > 0.5);
+    if (Wounds.level === 'none' || !s.run || !soft) return;
+    const at = out => w.on && w.h.line >= 0 && w.world(out);
+    if (w.D > 0.012 && !s.dust)
+      Spill.pour(w.world([0, 0, 0]), {
+        blood: s,
+        rate: min(1.6, w.D * 26 * s.run) * o.power,
+        time: 0.5 + w.D * 16,
+        speed: 1.5,
+        pulse: 1,
+        follow: (p, d) => {
+          if (!at(p)) return false;
+          w.h.turnWorld(w.bone, w.nn, d);
+          d[1] += 0.35;
+        },
+      });
+    w.drip = 0.4;
+    Runs.from(w, s);
+  }
+  end() {
+    this.close();
+    this.on = false;
+    this.hide = this.foe = this.o = null;
+  }
+}
+// ───────────────────────── what runs down the skin: heads that find their own way downhill from vertex to vertex, whatever the pose, wet everything they
+// pass, and drop off where the body ends ─────────────────────────
+const Runs = {
+  l: [],
+  t: 0,
+  from(w, s) {
+    if (Wounds.level === 'none' || !s.run || w.h.an.n > 60000) return;
+    const an = w.h.an,
+      n = clamp(round(1 + w.D * 60 * s.run), 1, 5);
+    an.web();
+    // a sheet of it under the cut first
+    const g = w.g,
+      c = vmad(w.c, g, 0.03 + w.W);
+    paintSkin(w.h, c, 0.05 + w.L * 0.45, 0, 0.95 * min(1, 0.4 + w.D * 14), w.nn[0], w.nn[1], w.nn[2]);
+    for (let i = 0; i < n; i++) {
+      if (this.l.length > 39) this.l.shift();
+      const e = vmad(vmad(w.c, w.t, w.L * rnd(-0.85, 0.85)), g, w.W * 0.8);
+      this.l.push({ h: w.h, v: w.h.near(e), a: rnd(0.7, 1), go: rnd(0, 0.5), sp: rnd(12, 34) * s.run, left: rnd(16, 60) * (0.5 + w.D * 14) * s.run, wide: rnd(0.4, 1), s });
+    }
+  },
+  step(dt) {
+    for (let i = this.l.length - 1; i >= 0; i--) {
+      const q = this.l[i],
+        h = q.h;
+      if (h.line < 0 || (h.gone && h.gone[q.v])) {
+        this.l.splice(i, 1);
+        continue;
+      }
+      q.go += dt * q.sp * (0.35 + 0.65 * min(1, q.left / 20)); // it slows as it thins
+      let end = false;
+      while (q.go > 1 && !end) {
+        q.go -= 1;
+        const w = runDown(h, q.v);
+        if (w < 0) {
+          // nowhere lower to go: it gathers and falls
+          const p = h.posed(q.v);
+          Spill.bead(Spill.id(q.s), p[0], p[1], p[2], 0, -0.05, 0, rnd(0.005, 0.0085) * (q.s.thick || 1), 3);
+          q.left -= 7;
+          q.go = -rnd(4, 14);
+          if (q.left < 0) end = true;
+          break;
+        }
+        q.v = w;
+        runWet(h, w, 235 * q.a, 235 * q.a * q.wide);
+        if (--q.left < 0) end = true;
+      }
+      if (end) this.l.splice(i, 1);
+    }
+    // all of it dries
+    this.t += dt;
+    if (this.t > 1) {
+      for (const h of Wounds.hides) if (h.on && h.foe && h.foe.kindName !== 'hero') if (washSkin(h.dm, h.an.pos, h.an.n, 255 * this.t * 0.012, -99, 0)) h.touched(0, h.an.n);
+      this.t = 0;
+    }
+  },
+};
+function runDown(h, v) {
+  // the neighbour that lies most steeply below, or -1
+  const an = h.an,
+    P = an.pos,
+    B = R.bones,
+    o = h.at(an.dom[v]),
+    gx = -B[o + 4],
+    gy = -B[o + 5],
+    gz = -B[o + 6],
+    x = P[v * 3],
+    y = P[v * 3 + 1],
+    z = P[v * 3 + 2];
+  let b = -1,
+    bd = 0.22;
+  for (let j = an.wo[v]; j < an.wo[v + 1]; j++) {
+    const w = an.wl[j],
+      dx = P[w * 3] - x,
+      dy = P[w * 3 + 1] - y,
+      dz = P[w * 3 + 2] - z,
+      l = Math.sqrt(dx * dx + dy * dy + dz * dz) + 1e-7,
+      d = (dx * gx + dy * gy + dz * gz) / l;
+    if (d > bd) {
+      bd = d;
+      b = w;
+    }
+  }
+  return b;
+}
+function runWet(h, v, k, k2) {
+  const A = h.dm,
+    an = h.an;
+  let lo = v,
+    hi = v;
+  if (A[v * 8 + 4] < k) A[v * 8 + 4] = k;
+  for (let j = an.wo[v]; j < an.wo[v + 1]; j++) {
+    const w = an.wl[j];
+    if (A[w * 8 + 4] < k2) A[w * 8 + 4] = k2;
+    if (w < lo) lo = w;
+    if (w > hi) hi = w;
+  }
+  h.touched(lo, hi + 1);
+}
+// ───────────────────────── the calls ─────────────────────────
+const Wounds = {
+  level: 'full',
+  cap: 12,
+  defs: {},
+  hides: [],
+  blows: [0, 1, 2, 3, 4, 5].map(() => new Blow()),
+  body(id, def) {
+    this.defs[id] = def;
+    return def;
+  },
+  // a body's facts with the gaps filled
+  facts(f) {
+    const d = f.wounds || this.defs[f.kindName] || {};
+    if (d.done) return d;
+    const b = d.blood || (f.blood && f.blood[0] > 0.5 ? 'blood' : 'brine'),
+      q = typeof b === 'string' ? { is: b } : b,
+      r = { tough: 1, inside: 'drowned', ...d, blood: { ...SPILLS[q.is || 'brine'], ...q }, done: true };
+    if (this.defs[f.kindName] === d) this.defs[f.kindName] = r;
+    else f.wounds = r;
+    return r;
+  },
+  // give every skinned part of a creature somewhere to keep its damage. Cheap to call again
+  ready(f) {
+    if (f.hides) return f.hides;
+    const def = this.facts(f),
+      l = [];
+    for (const a of f.acts || [f.act])
+      if (a && a.skin && a.mesh && a.mesh.cpu && !a.copies) {
+        const h = new Hide(f, a, def);
+        if (h.line < 0) continue;
+        h.prepare();
+        a.wnd = h;
+        l.push(h);
+        this.hides.push(h);
+      }
+    return (f.hides = l);
+  },
+  // from now on every hurt() of this creature passes through Wounds.hurt
+  watch(f) {
+    if (f.watched) return;
+    f.watched = true;
+    const hurt = f.hurt,
+      stab = f.onStab,
+      burn = f.onBurn,
+      gone = f.dispose;
+    if (hurt)
+      f.hurt = function (d, poise, h = {}) {
+        if (this.dormant || this.dead) return hurt.call(this, d, poise, h);
+        return Wounds.hurt(this, h, d, () => hurt.call(this, d, poise, h));
+      };
+    if (stab)
+      f.onStab = function (p) {
+        stab.call(this, p);
+        Wounds.run(this, p);
+      };
+    if (burn)
+      f.onBurn = function (p, d) {
+        burn.call(this, p, d);
+        Wounds.burn(this, this.core(), 0.3, 1);
+      };
+    f.dispose = function () {
+      Wounds.drop(this);
+      if (gone) gone.call(this);
+    };
+  },
+  // run through on the hero's blade: a deep hole, held open until it is torn out again
+  run(f, p) {
+    const c = f.core(),
+      d = p && p.body ? vnorm(vsub(p.body.blade(1.3), p.body.blade(0.1))) : dirY(p ? p.yaw : f.yaw),
+      e = { a0: vmad(c, d, -1.9), b0: vmad(c, d, -0.7), a1: vmad(c, d, -1.2), b1: vmad(c, d, 0.25), kind: 'stab', power: 1.6, ed: p && p.rig && p.rig.edge ? p.rig.edge : [0, 1, 0], dt: 0.04, blade: p && p.body ? u => p.body.blade(lerp(0.12, 1.32, u)) : null };
+    let r = null;
+    for (const x of this.ready(f)) {
+      if (this.level === 'none' || !this.probe(x, e.a0, e.b0, e.a1, e.b1, 8)) continue;
+      const b = this.blows.find(b => !b.on);
+      if (!b) break;
+      b.start(f, x, { pl: this.plane.slice(), mv: d, va: [0, 0, 0], vb: [0, 0, 0], v: vmul(d, 9), ...e });
+      this.go(b, e.a0, e.b0, e.a1, e.b1, e.dt);
+      r = b.w;
+      b.end();
+      break;
+    }
+    f.pierced = r;
+    return r;
+  },
+  // the blade is torn out sideways: what it left is no longer a hole
+  rip(f, dir) {
+    const w = f.pierced;
+    f.pierced = null;
+    const p = w && w.on ? w.world([0, 0, 0]) : f.core();
+    if (w && w.on) {
+      w.W *= 2.4;
+      w.L *= 1.9;
+      w.rag = 1.7;
+      w.gape = 0.5;
+      w.gv = 20;
+      w.set_ = false;
+      w.wet = 1;
+      w.runTo = 0.5 * w.h.def.blood.run;
+      w.write();
+    }
+    Spill.burst(p, dir, { blood: this.facts(f).blood, amount: 1.8, speed: 4.4, wide: 0.5 });
+    const k = Spill.id(this.facts(f).blood);
+    let a = -1;
+    for (let i = 0; i < 9; i++) a = Spill.rope(a, k, p, [dir[0] * (2 + i * 0.35) + rnd(-0.2, 0.2), 1.2 + i * 0.22, dir[2] * (2 + i * 0.35) + rnd(-0.2, 0.2)], rnd(0.006, 0.011), 2.5);
+  },
+  // heat: blisters what it touches, dries what is wet, sets oil alight
+  burn(f, p, r = 0.3, k = 1) {
+    for (const h of f.hides || []) {
+      if (this.level === 'none') return;
+      let any = false;
+      for (let b = 0; b < h.an.nb; b++) {
+        if (h.an.to[b + 1] === h.an.to[b]) continue;
+        const g = b * 4,
+          q = h.toWorld(b, [h.an.ball[g], h.an.ball[g + 1], h.an.ball[g + 2]]);
+        if (vdist(q, p) > r + h.an.ball[g + 3]) continue;
+        // the heat's middle, as this bone sees it
+        const o = h.at(b),
+          B = R.bones,
+          c = h.turnBind(b, [p[0] - B[o + 3], p[1] - B[o + 7], p[2] - B[o + 11]]);
+        scorchSkin(h, b, c, r, k);
+        any = true;
+      }
+      if (any) {
+        h.on = true;
+        for (const w of h.w) if (w.on && vdist(w.world([0, 0, 0]), p) < r * 1.3) w.heat = max(w.heat, k * 0.9);
+      }
+    }
+  },
+  drop(f) {
+    if (!f.hides) return;
+    for (const h of f.hides) {
+      h.free();
+      const i = this.hides.indexOf(h);
+      if (i >= 0) this.hides.splice(i, 1);
+    }
+    for (const b of this.blows) if (b.on && b.foe === f) b.end();
+    f.hides = null;
+  },
+  // sweep an edge from (a0,b0) to (a1,b1) through one body. Leaves what it met in gHu…; returns how many of the K moments touched
+  probe(h, a0, b0, a1, b1, K) {
+    const an = h.an,
+      B = R.bones,
+      d0 = vsub(b0, a0),
+      ext = 0.35 / (vlen(d0) || 1); // start a little behind the hilt, in case the hero is very close
+    for (let k = 0; k < K; k++) {
+      const u = (k + 1) / K,
+        o = k * 6;
+      for (let c = 0; c < 3; c++) {
+        const a = a0[c] + (a1[c] - a0[c]) * u,
+          b = b0[c] + (b1[c] - b0[c]) * u;
+        gEdge[o + c] = a - (b - a) * ext;
+        gEdge[o + 3 + c] = b;
+      }
+      gHu[k] = 2;
+      gHo[k] = -1;
+    }
+    // the plane it moves in
+    let mx = b1[0] - b0[0] + (a1[0] - a0[0]),
+      my = b1[1] - b0[1] + (a1[1] - a0[1]),
+      mz = b1[2] - b0[2] + (a1[2] - a0[2]);
+    let pl = vcross(d0, [mx, my, mz]);
+    const flat = vlen(pl) > 0.02 * vlen(d0) * hypot(mx, my, mz) && hypot(mx, my, mz) > 1e-5;
+    pl = flat ? vnorm(pl) : vnorm(vcross(d0, abs(d0[1]) < 0.9 * vlen(d0) ? [0, 1, 0] : [1, 0, 0]));
+    const pd = vdot(pl, b0);
+    let mar = 0.002;
+    for (let k = 0; k < K * 2; k++) mar = max(mar, abs(gEdge[k * 3] * pl[0] + gEdge[k * 3 + 1] * pl[1] + gEdge[k * 3 + 2] * pl[2] - pd) + 0.002);
+    this.plane = pl;
+    const q = [0, 0, 0],
+      r = [0, 0, 0];
+    for (let b = 0; b < an.nb; b++) {
+      if (an.to[b + 1] === an.to[b]) continue;
+      const g = b * 4,
+        o = h.at(b);
+      q[0] = an.ball[g];
+      q[1] = an.ball[g + 1];
+      q[2] = an.ball[g + 2];
+      h.toWorld(b, q, r);
+      const sc = Math.sqrt(B[o] * B[o] + B[o + 4] * B[o + 4] + B[o + 8] * B[o + 8]);
+      if (!edgeNear(gEdge, K, r[0], r[1], r[2], an.ball[g + 3] * sc)) continue;
+      edgeToBone(B, o, K, gEdge, gEdgeL);
+      const n = h.turnBind(b, pl, q),
+        l = sc * sc || 1;
+      // plane in bind space: n·x = d, with n scaled by 1/s
+      const nx = n[0] / sc,
+        ny = n[1] / sc,
+        nz = n[2] / sc,
+        nd = nx * gEdgeL[3] + ny * gEdgeL[4] + nz * gEdgeL[5];
+      cutTriangles(an.pos, an.d.ix, an.tb, an.to[b], an.to[b + 1], gEdgeL, K, nx, ny, nz, nd, (mar * 2) / sc, b, h.gone);
+    }
+    let c = 0;
+    for (let k = 0; k < K; k++) if (gHu[k] <= 1) c++;
+    return c;
+  },
+  // The hero's edge has met this creature (first frame of a blow). Finds the true place, opens the wound, and tells h what was met.
+  // o: {kind:'cut'|'stab'|'slam', power, ed: edge direction}
+  meet(f, h, a0, b0, a1, b1, o) {
+    const H = this.ready(f);
+    if (!H.length || this.level === 'none') return null;
+    let blow = null,
+      best = null,
+      bk = 0;
+    for (const x of H) {
+      const K = clamp(Math.ceil(max(vdist(b0, b1), vdist(a0, a1)) / 0.03), 2, 24),
+        c = this.probe(x, a0, b0, a1, b1, K);
+      if (c > bk) {
+        bk = c;
+        best = x;
+      }
+    }
+    if (!best) return null;
+    const mv = vsub(b1, b0);
+    blow = this.blows.find(b => !b.on) || this.blows[0];
+    if (blow.on) blow.end();
+    blow.start(f, best, { pl: this.plane.slice(), mv: vlen(mv) > 1e-5 ? vnorm(mv) : [1, 0, 0], power: 1, kind: 'cut', ed: [0, 1, 0], va: [0, 0, 0], vb: [0, 0, 0], ...o });
+    this.go(blow, a0, b0, a1, b1, o.dt || 1 / 60);
+    return blow;
+  },
+  go(b, a0, b0, a1, b1, dt) {
+    b.miss = 0;
+    if (b.pa) {
+      // while time is all but stopped the edge hardly moves: wait until it has gone somewhere
+      a0 = b.pa;
+      b0 = b.pb;
+      dt += b.owed;
+      if (vdist(b0, b1) + vdist(a0, a1) < 0.008) {
+        b.owed = dt;
+        return;
+      }
+    }
+    b.pa = a1;
+    b.pb = b1;
+    b.owed = 0;
+    if (b.o.lean) {
+      const l = b.o.lean;
+      a0 = vadd(a0, l);
+      b0 = vadd(b0, l);
+      a1 = vadd(a1, l);
+      b1 = vadd(b1, l);
+    }
+    for (let c = 0; c < 3; c++) {
+      b.o.va[c] = a1[c] - a0[c];
+      b.o.vb[c] = b1[c] - b0[c];
+    }
+    b.o.dt = max(dt, 1e-4);
+    const K = clamp(Math.ceil(max(vdist(b0, b1), vdist(a0, a1)) / 0.025), 1, 24);
+    this.probe(b.hide, a0, b0, a1, b1, K);
+    if (vdist(b0, b1) > 0.01) {
+      vcopy(b.o.pl, this.plane);
+      vcopy(b.o.mv, vnorm(vsub(b1, b0)));
+    }
+    return b.follow(K, vdist(a1, b1) + 0.35, dt);
+  },
+  // each frame while the same swing goes on
+  follow(f, a0, b0, a1, b1, dt) {
+    for (const b of this.blows) if (b.on && b.foe === f) this.go(b, a0, b0, a1, b1, dt);
+  },
+  finish() {
+    for (const b of this.blows) if (b.on) b.end();
+  },
+  update(dt) {
+    // a swing that is over, or has gone wide, closes what it opened
+    for (const b of this.blows) if (b.on && ++b.miss > 2) b.end();
+    for (const h of this.hides) {
+      if (!h.on) continue;
+      for (let i = 0; i < h.n; i++) if (h.w[i].on) h.w[i].step(dt);
+    }
+    Runs.step(dt);
+  },
+  // 'full' | 'less' | 'none'. Kept with the device, not with the descent
+  setLevel(v) {
+    if (v !== 'full' && v !== 'less' && v !== 'none') return;
+    this.level = v;
+    if (typeof Save !== 'undefined' && Save.note) Save.note('gore', v);
+    if (v === 'none') {
+      // take away what is already there
+      for (const h of this.hides) h.mend(1);
+      while (Debris.pieces.length) Debris.pieces.shift().free();
+      Beads.t.fill(0);
+      Spill.pours.length = Spill.ties.length = 0;
+      Stains.wipe();
+      WallMarks.wipe();
+      BloodWater.c.length = LensDrops.d.length = 0;
+    }
+    Bus.emit('gore', { level: v });
+  },
+  // ───── any blow, from anyone (every creature's hurt() passes through here, see `watch`).
+  // `edge` is the weapon now moving: {a0, b0, a1, b1: its edge before and now, kind, power, ed, blade(u), dt}. Without one the blow is a blunt touch at h.p
+  edge: null,
+  pending: null,
+  hurt(f, h, dmg, say) {
+    const E = this.edge && this.edge.who === h.by ? this.edge : null,
+      H = this.ready(f);
+    let e = E,
+      best = null,
+      bk = 0;
+    if (!H.length) return say();
+    if (!e) {
+      // from outside, along the way it was pushed, to the middle
+      const d = vnorm(h.swing || h.dir || [0, 0, 1]),
+        p = h.p || f.core();
+      e = { a0: vmad(p, d, -1.6), b0: vmad(p, d, -0.5), a1: vmad(p, d, -1.5), b1: vmad(p, d, h.hook ? 0.12 : 0.5), kind: h.hook ? 'stab' : 'slam', power: h.hook ? 0.8 : clamp(dmg / 26, 0.4, 1.6), ed: [0, 1, 0], dt: 0.03 };
+    }
+    for (const x of H) {
+      const K = clamp(Math.ceil(max(vdist(e.b0, e.b1), vdist(e.a0, e.a1)) / 0.03), 2, 24),
+        c = this.probe(x, e.a0, e.b0, e.a1, e.b1, K);
+      if (c > bk) {
+        bk = c;
+        best = x;
+        this.kf = K;
+      }
+    }
+    if (!best && E) {
+      // near enough to count, but the drawn edge passed just in front: it reached a little further
+      const d = vnorm(h.dir || [0, 0, 1]),
+        go = (s, v) => vmad(v, d, s);
+      for (const s of [0.07, 0.15, 0.25, 0.36]) {
+        e = { ...E, a0: go(s, E.a0), b0: go(s, E.b0), a1: go(s, E.a1), b1: go(s, E.b1) };
+        for (const x of H)
+          if (this.probe(x, e.a0, e.b0, e.a1, e.b1, 14)) {
+            best = x;
+            break;
+          }
+        if (best) {
+          this.lean = vmul(d, s);
+          break;
+        }
+      }
+    } else this.lean = null;
+    let q = null;
+    if (best) {
+      if (H.length > 1) this.probe(best, e.a0, e.b0, e.a1, e.b1, this.kf);
+      this.tell(best, h, e);
+      q = BodyParts.struck(f, best, h.bone, h.tri);
+      if (q) h.part = q.id;
+      h.piece = q;
+    }
+    const was = this.now;
+    this.now = f;
+    this.told = !!best;
+    const r = say();
+    this.now = was;
+    if (r === 'none') return r;
+    if (this.level === 'none') {
+      Spill.none(h.p, h.dir || [0, 1, 0], { amount: 1 });
+      return r;
+    }
+    if (best) this.begin(f, h, dmg, best, e, E);
+    else if (E) this.pending = { f, h, dmg, n: 0, lean: null }; // it counted as a hit before the edge had arrived: wait for it
+    return r;
+  },
+  // open the wound, and everything that follows from it
+  begin(f, h, dmg, best, e, E) {
+    const q = h.piece;
+    // the hero's sword goes on through it for as long as it is there; anything else is over at once
+    const b = this.blows.find(b => !b.on) || this.blows[0],
+      mv = vsub(e.b1, e.b0);
+    if (b.on) b.end();
+    b.start(f, best, { pl: this.plane.slice(), mv: vlen(mv) > 1e-5 ? vnorm(mv) : [1, 0, 0], va: [0, 0, 0], vb: [0, 0, 0], kind: e.kind, power: e.power || 1, ed: e.ed || [0, 1, 0], blade: e.blade, dt: e.dt, dent: e.dent, dentR: e.dentR, v: h.v, lean: this.lean });
+    if (e.kind === 'slam') this.bash(f, best, h, e, b);
+    else {
+      const g = this.lean ? E : e;
+      this.go(b, g.a0, g.b0, g.a1, g.b1, e.dt || 1 / 60);
+      b.new_ = !!E;
+      if (q) this.enough(f, h, dmg, q, b);
+      if (f.dead && h.heavy && best.def.cleave && !b.sever) b.cleave = { h, p: h.p.slice(), n: this.plane.slice() };
+      if (E) {
+        const M = MATTER[h.matter] || MATTER.skin,
+          hard = M.hard || 0,
+          gone = b.sever || b.cleave ? 1 : 0;
+        E.on = { stop: 0.85 + 0.25 * hard + 0.6 * gone, shake: 1 + 0.35 * hard + 0.5 * gone, buzz: 14 + 22 * hard + (h.heavy ? 26 : 0) + 40 * gone };
+        LensDrops.splash(h.p, vnorm(vadd(h.n, [0, 0.3, 0])), best.def.blood, (h.heavy ? 1.6 : 0.7) + gone);
+      } else b.end();
+    }
+    if (E && E.who === G.player && best.def.blood.run && !(MATTER[h.matter] && MATTER[h.matter].hard > 0.5)) {
+      GoreHero.red = 1;
+      GoreHero.redOf = best.def.blood;
+    }
+    if (h.by === G.player && G.player && GoreHero.f && !(MATTER[h.matter] && MATTER[h.matter].hard > 0.5)) {
+      const s = best.def.blood;
+      if (GoreHero.coat && s.run) GoreHero.coat.dip(lerp(0.12, 1.32, clamp(gHu[0] <= 1 ? gHu[0] : 0.6, 0.1, 1)), s, h.heavy ? 1 : 0.7);
+      if (s.run && dist2(f.pos, G.player.pos) < 2.6) GoreHero.spatter(s, h.p, h.heavy ? 1.6 : 0.8);
+    }
+    this.noise(h, dmg);
+  },
+  // what was met, for everybody who wants to know: h.p h.n h.v h.speed h.matter h.bone
+  tell(x, h, e) {
+    let k = 0;
+    while (gHu[k] > 1) k++;
+    const t = gHt[k],
+      i = x.an.d.ix[t] * 3,
+      N = x.an.nrm,
+      u = gHu[k],
+      f = 1 / (e.dt || 1 / 60),
+      o = k * 6,
+      dir = [gEdge[o + 3] - gEdge[o], gEdge[o + 4] - gEdge[o + 1], gEdge[o + 5] - gEdge[o + 2]],
+      v = [0, 0, 0];
+    for (let c = 0; c < 3; c++) v[c] = lerp(e.a1[c] - e.a0[c], e.b1[c] - e.b0[c], u) * f;
+    h.p = [gEdge[o] + dir[0] * u, gEdge[o + 1] + dir[1] * u, gEdge[o + 2] + dir[2] * u];
+    h.n = vnorm(x.turnWorld(gHb[k], [N[i], N[i + 1], N[i + 2]]));
+    h.v = v;
+    h.speed = min(24, vlen(v));
+    h.bone = gHb[k];
+    h.at = u; // how far along the edge
+    h.tri = t;
+    h.matter = x.matter(t, gHb[k], x.an.pos.subarray(i, i + 3));
+  },
+  // did that part of it have enough?
+  enough(f, h, dmg, q, b) {
+    if (this.level !== 'full' || f.lost[q.id]) return;
+    if (!f.dead && (q.only === 'dead' || (q.needs === 'heavy' && !h.heavy))) return;
+    const P = (f.partHp = f.partHp || {});
+    if (P[q.id] === undefined) P[q.id] = q.hp || f.maxHp / 3;
+    P[q.id] -= dmg * (h.heavy ? 1.5 : 1);
+    if (P[q.id] <= 0 || (f.dead && random() < (h.heavy ? 1 : 0.6))) b.sever = { def: q, h, at: b.bone };
+  },
+  // no edge: something heavy or a wave of heat has struck it
+  bash(f, x, h, e, b) {
+    const k = gHu.findIndex(u => u <= 1);
+    b.on = false;
+    if (k < 0) return;
+    const w = this.open(f, h.bone, x.an.pos.subarray(x.an.d.ix[h.tri] * 3, x.an.d.ix[h.tri] * 3 + 3), { kind: 'crush', size: 0.6 + 0.5 * (e.power || 1), mesh: f.hides.indexOf(x), dir: h.dir });
+    if (w && !(MATTER[w.matter].hard > 0.5)) Spill.burst(h.p, vnorm(vadd(h.n, [0, 0.4, 0])), { blood: x.def.blood, amount: 0.8 * (e.power || 1), speed: 2.6 });
+    else if (w) Debris.throwChips(h.p, h.n, w.matter, 5);
+  },
+  // the sound of it is the sound of what it met
+  noise(h, dmg) {
+    const m = MATTER[h.matter] || MATTER.skin,
+      k = clamp(dmg / 24, 0.5, 1.5);
+    Snd.play(m.sound, { p: h.p, v: 0.5 + 0.35 * k, r: rnd(0.93, 1.07) * (h.heavy ? 0.85 : 1) });
+  },
+  // the edge of a move, frame by frame. Keeps every blow that is still inside something going
+  swing(e) {
+    this.edge = e;
+  },
+  still(dt) {
+    const e = this.edge;
+    if (e)
+      for (const b of this.blows)
+        if (b.on) {
+          if (b.new_) b.new_ = false; // opened just now, along this very piece of the stroke
+          else this.go(b, e.a0, e.b0, e.a1, e.b1, dt);
+        }
+    const w = this.pending;
+    if (e && w) {
+      if (w.n++ > 12 || w.f.gone) this.pending = null;
+      else if (w.n > 1 || w.hold !== undefined)
+        for (const x of w.f.hides || []) {
+          const K = clamp(Math.ceil(vdist(e.b0, e.b1) / 0.03), 2, 24);
+          if (!this.probe(x, e.a0, e.b0, e.a1, e.b1, K)) continue;
+          this.pending = null;
+          this.lean = null;
+          this.tell(x, w.h, e);
+          w.h.piece = BodyParts.struck(w.f, x, w.h.bone, w.h.tri);
+          this.begin(w.f, w.h, w.dmg, x, e, e);
+          for (const b of this.blows) b.new_ = false;
+          break;
+        }
+    } else if (w && !e) this.pending = null;
+    this.edge = null;
+  },
+  sever(f, id, o = {}) {
+    const H = this.ready(f),
+      q = (this.facts(f).parts || []).find(p => p.id === id);
+    if (!q || !H.length || f.lost[id]) return null;
+    const h = H[q.mesh || 0],
+      B = BodyParts.bones(f, h),
+      j = q.bone;
+    let c = [0, 0, 0],
+      n = [0, 1, 0];
+    if (j !== undefined) {
+      n = BodyParts.axis(h, B, j);
+      c = vmad([B[j][0], B[j][1], B[j][2]], n, BodyParts.reach(h, j, B, n) * (o.where === undefined ? 0.35 : o.where));
+    }
+    return BodyParts.off(f, h, q, { c, n, bone: j, matter: o.matter || 'skin', v: vmul(o.dir || [0, 0.3, 0], (o.force || 1) * 6), h: o });
+  },
+  // open a wound by hand at a bind-space point of a bone
+  open(f, bone, p, o = {}) {
+    const H = this.ready(f);
+    if (!H.length || this.level === 'none') return null;
+    const h = H[o.mesh || 0],
+      i = h.near(p, bone),
+      N = h.an.nrm,
+      n = vnorm([N[i * 3], N[i * 3 + 1], N[i * 3 + 2]]),
+      w = h.take(),
+      k = o.size || 1,
+      m = o.matter || h.matterAt(i);
+    let t = o.dir ? h.turnBind(bone, o.dir) : vcross(n, [rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)]);
+    t = vnorm(vmad(t, n, -vdot(t, n)));
+    vcopy(w.c, h.an.pos.subarray(i * 3, i * 3 + 3));
+    vcopy(w.t, t);
+    vcopy(w.nn, n);
+    w.bone = bone;
+    w.matter = m;
+    w.out = GoreTable.outer(m);
+    w.kind = o.kind || 'cut';
+    w.D = (o.kind === 'stab' ? 0.09 : 0.035) * k;
+    w.L = (o.kind === 'stab' ? 0.04 : o.kind === 'crush' ? 0.06 : 0.11) * k;
+    w.W = (o.kind === 'crush' ? 0.05 : 0.02) * k;
+    if (o.kind === 'crush') {
+      w.dent = 0.04 * k;
+      w.dentR = 0.11 * k;
+    }
+    w.live = false;
+    w.gape = 0.35;
+    w.gv = 14;
+    w.br = 0.9;
+    w.wet = 0.7;
+    w.fall(1);
+    w.runTo = 0.2 * k * h.def.blood.run;
+    w.write();
+    return w;
+  },
+  // close and dry everything by k
+  mend(f, k = 1) {
+    for (const h of f.hides || []) h.mend(k);
+  },
+};
+
+// ───────────────────────── things that come off ─────────────────────────
+const BodyParts = {
+  // the skeleton as the baker wrote it: [x, y, z, parent]
+  bones(f, h) {
+    return (f.rig && f.rig.b) || f.b || f.bones || [];
+  },
+  under(B, j, k) {
+    // is bone k at or beyond bone j?
+    for (let i = 0; k >= 0 && k !== undefined && i < 40; i++) {
+      if (k === j) return true;
+      k = B[k] ? B[k][3] : -1;
+    }
+    return false;
+  },
+  struck(f, h, bone, tri) {
+    // which of its parts is this? the smallest that contains the place
+    const L = h.def.parts;
+    if (!L) return null;
+    const B = this.bones(f, h);
+    let best = null,
+      bd = -1;
+    for (const q of L) {
+      if ((q.mesh || 0) !== f.hides.indexOf(h) || (f.lost && f.lost[q.id])) continue;
+      if (q.bone !== undefined) {
+        if (!(q.bones ? q.bones.includes(bone) : this.under(B, q.bone, bone))) continue;
+        let d = 0;
+        for (let k = q.bone; k > 0 && B[k] && d < 40; k = B[k][3]) d++;
+        if (d > bd) {
+          bd = d;
+          best = q;
+        }
+      } else if (q.at && h.an.islands()[h.an.d.ix[tri]] === this.shell(h, q)) return q;
+    }
+    return best;
+  },
+  shell(h, q) {
+    if (q.isl === undefined) q.isl = h.an.islands()[h.near(q.at)];
+    return q.isl;
+  },
+  axis(h, B, j) {
+    // which way a limb goes: towards the next joint, or towards the middle of its flesh
+    const c = B.findIndex((b, i) => b && b[3] === j && i !== j),
+      a = h.an.ball,
+      to = c > 0 ? B[c] : [a[j * 4], a[j * 4 + 1], a[j * 4 + 2]],
+      d = [to[0] - B[j][0], to[1] - B[j][1], to[2] - B[j][2]];
+    return vlen(d) > 0.01 ? vnorm(d) : [0, -1, 0];
+  },
+  reach(h, j, B, n) {
+    const a = h.an.ball;
+    return max(0.03, abs(vdot([a[j * 4] - B[j][0], a[j * 4 + 1] - B[j][1], a[j * 4 + 2] - B[j][2]], n)) * 2);
+  },
+  // take a part off. at: {c, n: place and plane of the cut in bind space, bone, matter, v: how fast the edge was going, h}
+  off(f, h, q, at) {
+    if (Wounds.level !== 'full') return null;
+    const an = h.an,
+      n = an.n,
+      P = an.pos,
+      side = this.side && this.side.length >= n ? this.side : (this.side = new Float32Array(n)),
+      sd = random();
+    let c = at.c,
+      nn = null,
+      j = at.bone;
+    if (q.bone !== undefined) {
+      const B = this.bones(f, h);
+      if (!B.length) return null;
+      if (!this.under(B, q.bone, j)) j = q.bone;
+      const ax = this.axis(h, B, j),
+        J = [B[j][0], B[j][1], B[j][2]],
+        rc = this.reach(h, j, B, ax);
+      // through the place that was struck, but not so near the joint that it would open the body
+      const s = vdot(vsub(c, J), ax);
+      c = vmad(c, ax, clamp(s, rc * 0.14 + 0.012, rc * 0.92) - s);
+      nn = at.n;
+      if (vdot(nn, ax) < 0) nn = vmul(nn, -1);
+      const k = vdot(nn, ax);
+      if (k < 0.8) nn = vnorm(vadd(vmul(ax, 0.8 - k + 0.25), nn)); // an edge that came along the limb still cuts across it
+      const set = new Uint8Array(an.nb);
+      for (let b = 0; b < an.nb; b++) set[b] = (q.bones ? q.bones.includes(b) && this.under(B, j, b) : this.under(B, j, b)) ? 1 : 0;
+      limbSide(P, an.u8, an.d.st, n, set, c, nn, sd * 50, side);
+    } else {
+      const id = this.shell(h, q),
+        I = an.islands();
+      for (let i = 0; i < n; i++) side[i] = I[i] === id ? 1 : -1;
+    }
+    const r = this.part(f, h, side, { c, n: nn, bone: j, matter: at.matter, seed: sd, v: at.v, id: q.id, life: q.life });
+    if (!r) return null;
+    f.lost[q.id] = true;
+    if (f.onLose) f.onLose(q, at.h || {});
+    Bus.emit('sever', { foe: f, part: q, p: r.x.slice() });
+    return r;
+  },
+  // cut the whole body through along a plane in the world: what does not hold the hips falls away
+  cleave(f, h, p, nrm, o = {}) {
+    if (Wounds.level !== 'full') return null;
+    const an = h.an,
+      n = an.n,
+      side = this.side && this.side.length >= n ? this.side : (this.side = new Float32Array(n)),
+      b = o.bone,
+      B = this.bones(f, h),
+      root = B[1] ? 1 : 0,
+      hip = h.toWorld(root, [B[root][0], B[root][1], B[root][2]]);
+    let N = nrm;
+    if (vdot(vsub(hip, p), N) > 0) N = vmul(N, -1);
+    // the trunk is parted by the plane itself; an arm or a head goes with the half it hangs from
+    const rule = (this.rule = this.rule || new Int8Array(256)).fill(0);
+    if (B.length)
+      for (let k = 0; k < an.nb; k++) {
+        if (!B[k] || k === root || this.under(B, k, b)) continue;
+        let q = k;
+        while (B[q][3] > root && !this.under(B, B[q][3], b)) q = B[q][3]; // the joint where this limb leaves the trunk
+        const j = h.toWorld(q, B[q]);
+        rule[k] = (j[0] - p[0]) * N[0] + (j[1] - p[1]) * N[1] + (j[2] - p[2]) * N[2] > 0 ? 1 : -1;
+      }
+    planeSide(an.pos, an.dom, n, R.bones, h.act.row * MAXB * 12, p, N, rule, side);
+    const Q = R.bones,
+      a = h.at(b),
+      q = vsub(p, [Q[a + 3], Q[a + 7], Q[a + 11]]);
+    return this.part(f, h, side, { c: h.turnBind(b, q), n: vnorm(h.turnBind(b, N)), bone: b, matter: o.matter || 'skin', seed: random(), v: o.v, id: 'half', life: o.life, whole: 1 });
+  },
+  part(f, h, side, o) {
+    const an = h.an,
+      seen = (this.seen = this.seen || new Uint8Array(256)),
+      loc = (this.loc = this.loc || new Uint8Array(256)),
+      map = [];
+    seen.fill(0);
+    const cnt = goneBones(an.u8, side, an.n, seen);
+    if (cnt < 20 || cnt > CARVE_MAX - 2000) return null;
+    if (o.bone !== undefined) seen[o.bone] = 1;
+    for (let b = 0; b < an.nb; b++)
+      if (seen[b]) {
+        loc[b] = map.length;
+        map.push(b);
+      }
+    while (Debris.pieces.length >= Debris.maxPieces) Debris.pieces.shift().free();
+    const slot = PieceBones.take(map.length);
+    if (!slot) return null;
+    const inside = typeof h.def.inside === 'string' ? { is: h.def.inside } : h.def.inside,
+      B0 = this.bones(f, h),
+      B = Carve.split(h, side, {
+        ...o,
+        inside,
+        pbone: o.bone,
+        takes: x => x.bone !== undefined && x.bone !== o.bone && this.under(B0, o.bone, x.bone),
+      });
+    // its middle and its corners as it is posed now, then its bones by their new numbers and its own copy of the damage that was on it
+    const X = [0, 0, 0],
+      W = (this.W = this.W || new Float32Array((CARVE_MAX / 3 + 2) * 3)),
+      m = posedPoints(B.b, B.u16, B.n, an.d.lo, an.d.ext / 65535, R.bones, h.act.row * MAXB * 12, W, X),
+      dm = (this.dm = this.dm || new Uint8Array(CARVE_MAX * 8));
+    pieceSkin(B.b, B.from, B.n, loc, slot.from, h.dm, dm, o.n ? 60 : 0);
+    const pts = [];
+    let r = 0;
+    for (const d of PIECE_CORNERS) {
+      const i = farthest(W, m, X, d[0], d[1], d[2]) * 3;
+      pts.push(W[i] - X[0], W[i + 1] - X[1], W[i + 2] - X[2]);
+      r += (pts[pts.length - 3] * d[0] + pts[pts.length - 2] * d[1] + pts[pts.length - 1] * d[2]) / PIECE_CORNERS.length;
+    }
+    r = max(0.03, r);
+    const mesh = B.mesh(an.d.ext, dm);
+    B.done();
+    // the wounds that were on it go with it
+    const line = GoreTable.take(),
+      hide = Object.create(PieceHide);
+    Object.assign(hide, { def: h.def, bruise: h.bruise, inner: h.inner, line, n: 0, on: line >= 0, mesh });
+    if (line >= 0) {
+      const T = GoreTable;
+      for (const w of h.w) {
+        if (!w.on || !seen[w.bone]) continue;
+        const i = h.near(w.c, w.bone);
+        if (side[i] <= 0) continue;
+        T.d.copyWithin((line * GORE_W + hide.n * 8) * 4, (h.line * GORE_W + w.i * 8) * 4, (h.line * GORE_W + w.i * 8 + 8) * 4);
+        hide.n++;
+        w.on = false;
+        w.write();
+      }
+      T.touch(line);
+    }
+    h.on = true;
+    const a = h.act,
+      v = o.v || [0, 0, 0],
+      out = o.n ? h.turnWorld(o.bone, o.n) : [0, 0.5, 0],
+      small = clamp(0.32 / r, 0.4, 1.6);
+    const pc = new BodyPiece({
+      mesh,
+      hide,
+      bones: slot,
+      map,
+      tree: B0.length ? B0 : null,
+      src: a.row,
+      x: X,
+      pts,
+      r,
+      v: [v[0] * 0.2 * small + out[0] * 1.1 + rnd(-0.4, 0.4), v[1] * 0.16 * small + out[1] * 0.8 + rnd(0.9, 2) * min(1.2, small), v[2] * 0.2 * small + out[2] * 1.1 + rnd(-0.4, 0.4)],
+      w: [rnd(-5, 5) * small, rnd(-5, 5) * small, rnd(-5, 5) * small],
+      matter: o.matter,
+      sound: { iron: 'thudIron', bronze: 'thudIron', wood: 'thudWood', shell: 'thudShell', bone: 'thudShell', stone: 'thudStone', glass: 'thudShell' }[o.matter] || 'thudFlesh',
+      blood: h.def.blood,
+      wetT: o.n ? 0.5 : 0,
+      life: o.life,
+      act: { mesh, skin: 1, row: slot.row, b0: slot.from, em: (a.em || 1) * 0.3, rim: a.rim, ds: a.ds, tint: a.tint, wnd: hide, two: 1 },
+    });
+    Debris.pieces.push(pc);
+    if (o.n) this.bleed(f, h, o, pc);
+    return pc;
+  },
+  bleed(f, h, o, pc) {
+    const s = h.def.blood,
+      c = o.c.slice(),
+      n = o.n.slice(),
+      b = o.bone,
+      p = h.toWorld(b, c),
+      d = h.turnWorld(b, n),
+      big = clamp(pc.r * 4, 0.5, 2.2);
+    Snd.play(o.whole ? 'cleave' : 'sever', { p, v: 0.7 + 0.2 * big, r: 1.2 - 0.12 * big });
+    Spill.burst(p, vnorm([d[0] + 0.1, d[1] + 0.5, d[2]]), { blood: s, amount: 1.3 * big, speed: 3.4, wide: 0.6 });
+    Spill.pour(p, {
+      blood: s,
+      rate: 1.5 * big,
+      time: 2.6,
+      speed: 2.2,
+      pulse: 1,
+      follow: (q, e) => {
+        if (h.line < 0 || f.gone) return false;
+        h.toWorld(b, c, q);
+        h.turnWorld(b, n, e);
+        e[1] += 0.2;
+      },
+    });
+    const k = pc.map.indexOf(b);
+    if (k >= 0) {
+      const at = out => {
+        const o2 = (pc.bones.row * MAXB + pc.bones.from + k) * 12,
+          B = R.bones;
+        for (let i = 0; i < 3; i++) out[i] = B[o2 + i * 4] * c[0] + B[o2 + i * 4 + 1] * c[1] + B[o2 + i * 4 + 2] * c[2] + B[o2 + i * 4 + 3];
+        return pc.t < 3;
+      };
+      Spill.pour(p, { blood: s, rate: 0.8 * big, time: 1.4, speed: 0.6, follow: q => at(q) });
+      for (let i = 0; i < 3; i++) {
+        const u = vmad(c, vcross(n, [rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)]), pc.r * 0.25);
+        Spill.tie(
+          out => h.line >= 0 && !f.gone && h.toWorld(b, u, out),
+          out => at(out),
+          s,
+          rnd(0.003, 0.006) * (s.thick || 1),
+          0.75,
+        );
+      }
+    }
+  },
+};
+// ───── the hero is armour with nobody in it. Blows groove and dent it; blood lands on it; water and rest put it right
+const GORE_HERO = Wounds.body('hero', {
+  blood: { is: 'light', col: [0.9, 0.36, 0.07], c2: [1, 0.7, 0.3, 0.5], glow: 2.2, run: 0 },
+  inside: { is: 'hollow', glow: [0.2, 0.06, 0.008] },
+  tough: 0.9,
+});
+const GoreHero = {
+  f: null,
+  coat: null, // what is on the blade
+  ready(p) {
+    if (this.f && this.f.p === p) return this.f;
+    if (this.f) Wounds.drop(this.f);
+    if (this.coat) this.coat.free();
+    const b = p.body;
+    this.f = { p, kindName: 'hero', act: b.a, acts: [b.a], rig: b.rig, lost: {}, pos: p.pos, core: () => b.rig.attach(3, [0, 1.35, 0.1]) };
+    Wounds.ready(this.f);
+    this.coat = b.sword && b.sword.mesh ? new Coat(b.sword) : null;
+    return this.f;
+  },
+  // struck: where the thing that struck him was moving
+  hit(p, h) {
+    const f = this.ready(p),
+      x = f.hides[0];
+    if (!x || Wounds.level === 'none') return;
+    const S = h.foe && h.foe.trail && h.foe.trail.s,
+      n = S ? S.length : 0;
+    let e = null;
+    if (n > 1) {
+      const a = S[max(0, n - 4)],
+        b = S[n - 1];
+      e = { a0: a.a, b0: a.b, a1: vmad(b.a, vsub(b.a, a.a), 0.8), b1: vmad(b.b, vsub(b.b, a.b), 0.8) };
+      if (!Wounds.probe(x, e.a0, e.b0, e.a1, e.b1, 20)) e = null;
+    }
+    if (!e) {
+      const from = h.from || (h.foe && h.foe.pos) || vmad(p.pos, dirY(p.yaw), 1),
+        c = [p.pos[0] + rnd(-0.12, 0.12), p.pos[1] + rnd(0.7, 1.55), p.pos[2] + rnd(-0.12, 0.12)],
+        d = vnorm([c[0] - from[0], 0, c[2] - from[2]]),
+        r = [d[2] * rnd(-1, 1), rnd(-0.9, 0.9), -d[0] * rnd(-1, 1)];
+      e = { a0: vmad(vmad(c, d, -1.4), r, -0.3), b0: vmad(vmad(c, d, 0.08), r, -0.35), a1: vmad(vmad(c, d, -1.4), r, 0.3), b1: vmad(vmad(c, d, 0.08), r, 0.35) };
+      if (!Wounds.probe(x, e.a0, e.b0, e.a1, e.b1, 20)) return;
+    }
+    const b = Wounds.blows.find(b => !b.on);
+    if (!b) return;
+    const big = h.kind !== 'light',
+      mv = vsub(e.b1, e.b0);
+    b.start(f, x, { pl: Wounds.plane.slice(), mv: vlen(mv) > 1e-4 ? vnorm(mv) : [1, 0, 0], va: [0, 0, 0], vb: [0, 0, 0], kind: 'cut', power: big ? 1.3 : 0.8, ed: [0, 1, 0], dt: 0.05, dent: big ? 0.035 : 0.014, dentR: big ? 0.12 : 0.07 });
+    Wounds.go(b, e.a0, e.b0, e.a1, e.b1, 0.05);
+    const m = MATTER[b.matter] || MATTER.iron;
+    if (b.told) Snd.play(big ? 'dentMetal' : m.sound, { p: b.o.p, v: 0.7, r: rnd(0.9, 1.1) });
+    b.end();
+  },
+  // what flies off a creature lands on him too
+  spatter(blood, from, k = 1) {
+    const p = G.player,
+      f = this.ready(p),
+      x = f.hides[0];
+    if (!x || Wounds.level === 'none') return;
+    if (x.def.blood.is !== blood.is || x.smear !== blood) {
+      // his armour shows whatever touched it last
+      x.smear = blood;
+      x.inner = GoreTable.inner(x.def.inside, blood);
+    }
+    x.on = true;
+    const an = x.an,
+      d = vnorm(vsub(from, p.body.rig.P[3])),
+      n = round((3 + rnd(3)) * k);
+    for (let i = 0; i < n; i++) {
+      const v = (random() * an.n) | 0,
+        b = an.dom[v],
+        N = x.turnWorld(b, [an.nrm[v * 3] / 127, an.nrm[v * 3 + 1] / 127, an.nrm[v * 3 + 2] / 127]);
+      if (vdot(N, d) < 0.15) continue;
+      const c = [an.pos[v * 3], an.pos[v * 3 + 1], an.pos[v * 3 + 2]];
+      paintSkin(x, c, rnd(0.03, 0.09) * (0.7 + 0.5 * k), 0, rnd(0.35, 0.8), an.nrm[v * 3], an.nrm[v * 3 + 1], an.nrm[v * 3 + 2]);
+    }
+  },
+  step(dt) {
+    const p = G.player;
+    if (!p || !p.body || !p.body.a || !p.body.a.mesh.cpu) return;
+    this.ready(p);
+    const x = this.f.hides[0];
+    this.t = (this.t || 0) + dt;
+    if (this.coat) this.coat.step(dt, p);
+    if (this.red > 0 && p.trail) {
+      const s = this.redOf,
+        c = s.c2 && s.c2[0] > s.col[0] ? s.c2 : s.col,
+        m = 0.5 / max(c[0], c[1], c[2], 0.02),
+        k = min(1, this.red * 1.6);
+      p.trail.c2 = vlerp(p.trail.c2, [c[0] * m, c[1] * m, c[2] * m], k);
+      p.trail.c = vlerp(p.trail.c, [0.25 + c[0] * m * 1.5, 0.16 + c[1] * m * 1.5, 0.16 + c[2] * m * 1.5], k * 0.8);
+      this.red -= dt * 3.2;
+    }
+    if (this.t < (x && World.height(p.pos[0], p.pos[2]) < -0.05 ? 0.35 : 1.2) || !x) return;
+    const t = this.t;
+    this.t = 0;
+    if (!x.on) return;
+    // it dries, and water takes it off
+    const g = World.height(p.pos[0], p.pos[2]),
+      deep = clamp(-g * 3, 0, 1) + (p.state === 'roll' && g < 0 ? 1 : 0),
+      full = washSkin(x.dm, x.an.pos, x.an.n, 255 * t * (0.02 + 0.5 * deep), deep > 0 ? 0.35 + deep : -1, 255 * t * 0.4 * deep);
+    x.touched(0, x.an.n);
+    if (!full && !x.n) x.on = false;
+  },
+  // a boot comes down: it takes up what it treads in and leaves it again, fainter each step
+  foot(x, g, z, yaw) {
+    if (g < -0.01) {
+      this.sole = 0;
+      return;
+    }
+    const s = Stains.at_(x, z);
+    if (s) {
+      this.sole = 1;
+      this.soleOf = s;
+    }
+    if (this.sole > 0.08) {
+      Stains.add(x, z, 0.13, { kind: 'boot', blood: this.soleOf, dir: atan2(cos(yaw), sin(yaw)), long: 1.05, k: 0.75 * this.sole, grow: this.sole });
+      if (!s) this.sole *= 0.68;
+    } else if (Clash.ground(x, z, g) === 'silt') Stains.add(x, z, 0.13, { kind: 'boot', col: [0.012, 0.014, 0.013], gloss: 0.5, dir: atan2(cos(yaw), sin(yaw)), long: 1.05, k: 0.4 });
+  },
+  // rest puts the armour right
+  mend() {
+    if (this.f) Wounds.mend(this.f, 1);
+    if (this.coat) this.coat.wipe();
+  },
+};
+// fresh fluid turns to stain; below the water line both go. Says whether anything is left
+function washSkin(A, P, n, dry, line, wash) {
+  let any = 0;
+  for (let i = 0, o = 4, p = 1; i < n; i++, o += 8, p += 3) {
+    const f = A[o],
+      s = A[o + 1];
+    if (!f && !s) {
+      any |= A[o + 2] | A[o + 3] | A[o - 4];
+      continue;
+    }
+    const w = P[p] < line ? wash : 0,
+      d = f > dry ? dry : f,
+      g = f - d - w,
+      t = s + d * 0.55 - w;
+    A[o] = g > 0 ? g : 0;
+    A[o + 1] = t > 255 ? 255 : t > 0 ? t : 0;
+    any = 1;
+  }
+  return any;
+}
+// ───── the blade: wet as far up as it went in. It flings what is on it, drips, and dries
+class Coat {
+  constructor(act) {
+    const m = (this.mesh = act.mesh),
+      n = (this.n_ = m.n),
+      u = new Uint8Array(n * m.st);
+    this.act = act;
+    gl.bindBuffer(gl.ARRAY_BUFFER, m.vb);
+    gl.getBufferSubData(gl.ARRAY_BUFFER, 0, u);
+    this.pos = new Float32Array(n * 3);
+    anPositions(new Uint16Array(u.buffer), n, m.st >> 1, m.lo, m.ext / 65535, this.pos);
+    this.dm = new Uint8Array(n * 8);
+    this.line = GoreTable.take();
+    this.inner = GoreTable.inner('hollow', SPILLS.brine);
+    this.bruise = [1, 1, 1];
+    this.blood = SPILLS.brine;
+    this.n = 0;
+    this.on = false;
+    this.k = 0; // how wet it is
+    this.v0 = 1e9;
+    this.v1 = 0;
+    this.vb = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.vb);
+    gl.bufferData(gl.ARRAY_BUFFER, this.dm, gl.DYNAMIC_DRAW);
+    this.vao = this.dress(m.mkvao(null, null, 0));
+    this.vao2 = m.k2 ? this.dress(m.mkvao(null, null, 1)) : null;
+    act.wnd = this;
+    this.drip = 0;
+    this.last = null;
+  }
+  // in to u metres of its length, into something that holds `blood`
+  dip(u, blood, k = 1) {
+    const P = this.pos,
+      A = this.dm;
+    if (blood !== this.blood) {
+      this.blood = blood;
+      this.inner = GoreTable.inner('hollow', blood);
+    }
+    for (let i = 0, p = 2, o = 4; i < this.n_; i++, p += 3, o += 8) {
+      const z = P[p];
+      if (z < u - 0.12 || z < 0.18) continue;
+      const q = smooth(u - 0.12, u + 0.05, z) * (0.55 + 0.45 * Math.sin(z * 41 + P[p - 1] * 160 + u * 9)) * k;
+      A[o] = min(255, A[o] + 235 * q);
+    }
+    this.k = min(1, this.k + 0.5 * k);
+    this.on = true;
+    this.touched(0, this.n_);
+  }
+  step(dt, p) {
+    if (!this.on) return;
+    const tip = p.body.blade(1.28),
+      mid = p.body.blade(0.9);
+    if (this.last && this.k > 0.05 && dt > 1e-4) {
+      const v = vmul(vsub(tip, this.last), 1 / dt),
+        s = vlen(v);
+      if (s > 7 && s < 40 && Wounds.level === 'full') {
+        // cast off in an arc by the swing
+        const n = s * dt * 3.2 * this.k * Spill.q;
+        for (let i = 0; i < n || random() < n - i; i++) {
+          const q = vlerp(mid, tip, random());
+          const k = min(0.2, 5.5 / s);
+          Spill.bead(Spill.id(this.blood), q[0], q[1], q[2], v[0] * k + rnd(-0.5, 0.5), v[1] * k + rnd(-0.2, 0.8), v[2] * k + rnd(-0.5, 0.5), rnd(0.0025, 0.006), 2, 0);
+          if (i > 5) break;
+        }
+        this.k -= dt * 1.1;
+      } else if ((this.drip -= dt) < 0) {
+        this.drip = rnd(0.25, 0.6) / (0.2 + this.k);
+        const low = tip[1] < p.body.blade(0.3)[1] ? tip : p.body.blade(0.32);
+        Spill.bead(Spill.id(this.blood), low[0], low[1] - 0.02, low[2], 0, -0.1, 0, rnd(0.0035, 0.006), 3, 0);
+        this.k -= 0.02;
+      }
+    }
+    this.last = tip;
+    this.t = (this.t || 0) + dt;
+    if (this.t > 0.3) {
+      const wet = tip[1] < 0.05 && World.height(tip[0], tip[2]) < 0,
+        left = washSkin(this.dm, this.pos, this.n_, 255 * this.t * 0.05, wet ? 99 : -99, 255 * this.t * 1.5);
+      this.t = 0;
+      this.touched(0, this.n_);
+      if (!left) {
+        this.on = false;
+        this.k = 0;
+      }
+    }
+  }
+  wipe() {
+    this.dm.fill(0);
+    this.touched(0, this.n_);
+    this.on = false;
+    this.k = 0;
+  }
+  draw(vao, n, lod) {
+    this.mesh.draw(lod && this.mesh.k2 ? this.vao2 : this.vao, n, lod);
+  }
+  free() {
+    GoreTable.free(this.line);
+    if (this.act.wnd === this) this.act.wnd = null;
+    for (const v of [this.vao, this.vao2]) if (v) gl.deleteVertexArray(v);
+    gl.deleteBuffer(this.vb);
+  }
+  get spill() {
+    return this.blood;
+  }
+}
+for (const k of ['dress', 'touched', 'flush', 'bind']) Coat.prototype[k] = Hide.prototype[k];
+// ───── things that burn: oil on the ground, and creatures that are full of it
+const Fire = {
+  l: [],
+  touch(p, r) {
+    if (Wounds.level === 'none') return;
+    for (const q of Stains.pools) if (q.blood.burns && !q.lit && hypot(q.x - p[0], q.z - p[2]) < r + q.r) this.pool(q);
+    for (const f of G.foes) {
+      const s = f.hides && f.hides[0] && f.hides[0].def.blood;
+      if (!s || !s.burns || f.dead || f.alight || vdist(f.core(), p) > r) continue;
+      if (f.hides.some(h => h.w.some(w => w.on && w.wet > 0.3))) this.catch_(f);
+    }
+  },
+  pool(q) {
+    q.lit = true;
+    const n = clamp(round(q.r * 9), 2, 6);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * TAU + rnd(1),
+        d = q.r * rnd(0.1, 0.75);
+      this.add([q.x + sin(a) * d, max(0, World.height(q.x, q.z)) + 0.01, q.z + cos(a) * d], rnd(0.12, 0.26) * (0.6 + q.r), rnd(4, 9), rnd(0, 0.5));
+    }
+    Snd.play('oilCatch', { p: [q.x, 0.1, q.z], v: 0.8 });
+    Stains.add(q.x, q.z, q.r * 1.1, { kind: 'scorch', col: [0.004, 0.0035, 0.003], k: 0.8 });
+  },
+  catch_(f) {
+    f.alight = true;
+    Snd.play('oilCatch', { p: f.pos, v: 1 });
+    const W = [];
+    for (const h of f.hides) for (const w of h.w) if (w.on && w.wet > 0.2 && W.length < 4) W.push(w);
+    for (const w of W) this.add(w.world([0, 0, 0]), 0.13, rnd(2.4, 4), rnd(0, 0.3), w, f);
+  },
+  add(p, s, life, wait, w, f) {
+    if (this.l.length > 13) return;
+    const q = { p, s: s * 0.2, on: 0, col: [1.5, 0.62, 0.16], sd: random() };
+    FX.flames.push(q);
+    this.l.push({ q, s, t: -wait, life, w, f });
+  },
+  step(dt) {
+    for (let i = this.l.length - 1; i >= 0; i--) {
+      const a = this.l[i];
+      a.t += dt;
+      const u = a.t / a.life;
+      if (u >= 1 || (a.w && (!a.w.on || a.w.h.line < 0))) {
+        const k = FX.flames.indexOf(a.q);
+        if (k >= 0) FX.flames.splice(k, 1);
+        this.l.splice(i, 1);
+        if (a.f) a.f.alight = false;
+        continue;
+      }
+      if (a.t < 0) continue;
+      a.q.on = smooth(0, 0.12, u) * (1 - smooth(0.7, 1, u));
+      a.q.s = a.s * (0.4 + 0.6 * smooth(0, 0.25, u));
+      if (a.w) {
+        a.w.world(a.q.p);
+        a.w.heat = max(a.w.heat, 0.5 * a.q.on);
+        a.w.wet = max(0, a.w.wet - dt * 0.25);
+        if (a.f && !a.f.dead) a.f.hp = max(1, a.f.hp - 1.6 * dt);
+      }
+      if (random() < dt * 5) FX.embers(a.q.p, 1, 0.6);
+    }
+  },
+};
+const PIECE_CORNERS = [
+    [1, 0, 0],
+    [-1, 0, 0],
+    [0, 1, 0],
+    [0, -1, 0],
+    [0, 0, 1],
+    [0, 0, -1],
+    [0.58, 0.58, 0.58],
+    [-0.58, 0.58, -0.58],
+    [0.58, -0.58, -0.58],
+    [-0.58, -0.58, 0.58],
+  ];
+const PieceHide = {
+  bind: Hide.prototype.bind,
+  flush() {},
+  draw() {
+    this.mesh.draw();
+  },
+  free() {
+    if (this.line >= 0) GoreTable.free(this.line);
+    this.line = -1;
+  },
+  get spill() {
+    return this.def.blood;
+  },
+};
+function goneBones(u8, side, n, seen) {
+  let c = 0;
+  for (let i = 0, s = 20; i < n; i++, s += 28)
+    if (side[i] > 0) {
+      c++;
+      for (let k = 0; k < 4; k++) if (u8[s + 4 + k]) seen[u8[s + k]] = 1;
+    }
+  return c;
+}
+function posedPoints(b, u16, n, lo, e, B, row, W, X) {
+  // every third vertex, in the world
+  let m = 0;
+  for (let v = 0; v < n; v += 3, m++) {
+    const u = v * 14,
+      o = row + b[v * 28 + 20] * 12,
+      x = lo[0] + u16[u] * e,
+      y = lo[1] + u16[u + 1] * e,
+      z = lo[2] + u16[u + 2] * e,
+      a = m * 3;
+    W[a] = B[o] * x + B[o + 1] * y + B[o + 2] * z + B[o + 3];
+    W[a + 1] = B[o + 4] * x + B[o + 5] * y + B[o + 6] * z + B[o + 7];
+    W[a + 2] = B[o + 8] * x + B[o + 9] * y + B[o + 10] * z + B[o + 11];
+    X[0] += W[a];
+    X[1] += W[a + 1];
+    X[2] += W[a + 2];
+  }
+  X[0] /= m;
+  X[1] /= m;
+  X[2] /= m;
+  return m;
+}
+function pieceSkin(b, from, n, loc, at, src, dm, wet) {
+  for (let v = 0, s = 20, d = 0; v < n; v++, s += 28, d += 8) {
+    for (let k = 0; k < 4; k++) b[s + k] = at + loc[b[s + k]];
+    const f = from[v] * 8;
+    if (f >= 0) for (let k = 0; k < 8; k++) dm[d + k] = src[f + k];
+    else {
+      for (let k = 0; k < 8; k++) dm[d + k] = 0;
+      dm[d + 4] = wet;
+    }
+  }
+}
+function farthest(W, m, X, dx, dy, dz) {
+  let b = 0,
+    bv = -1e9;
+  for (let i = 0, a = 0; i < m; i++, a += 3) {
+    const v = (W[a] - X[0]) * dx + (W[a + 1] - X[1]) * dy + (W[a + 2] - X[2]) * dz;
+    if (v > bv) {
+      bv = v;
+      b = i;
+    }
+  }
+  return b;
+}
+// how far beyond the cut each vertex of a limb lies; everything that is not of the limb stays
+const ragged = (x, y, z, sd) =>
+  Math.sin(x * 61 + sd) * Math.sin(y * 57 + sd * 1.7) * Math.sin(z * 63 - sd) * 0.007 + Math.sin(x * 173 - sd) * Math.sin(y * 151 + z * 167) * 0.003;
+function limbSide(P, u8, st, n, set, c, nn, sd, out) {
+  for (let i = 0, p = 0, o = 20; i < n; i++, p += 3, o += st) {
+    const w = (set[u8[o]] ? u8[o + 4] : 0) + (set[u8[o + 1]] ? u8[o + 5] : 0) + (set[u8[o + 2]] ? u8[o + 6] : 0) + (set[u8[o + 3]] ? u8[o + 7] : 0);
+    if (w < 127) {
+      out[i] = -1;
+      continue;
+    }
+    const x = P[p],
+      y = P[p + 1],
+      z = P[p + 2],
+      d = (x - c[0]) * nn[0] + (y - c[1]) * nn[1] + (z - c[2]) * nn[2];
+    // the edge is not ruled with a ruler
+    out[i] = d > 0.03 || d < -0.03 ? d : d + ragged(x, y, z, sd);
+  }
+}
+function planeSide(P, dom, n, B, row, p, N, rule, out) {
+  for (let i = 0, k = 0; i < n; i++, k += 3) {
+    if (rule[dom[i]]) {
+      out[i] = rule[dom[i]];
+      continue;
+    }
+    const o = row + dom[i] * 12,
+      x = P[k],
+      y = P[k + 1],
+      z = P[k + 2],
+      a = B[o] * x + B[o + 1] * y + B[o + 2] * z + B[o + 3] - p[0],
+      b = B[o + 4] * x + B[o + 5] * y + B[o + 6] * z + B[o + 7] - p[1],
+      c = B[o + 8] * x + B[o + 9] * y + B[o + 10] * z + B[o + 11] - p[2];
+    const d = a * N[0] + b * N[1] + c * N[2];
+    out[i] = d > 0.03 || d < -0.03 ? d : d + ragged(x, y, z, 5);
+  }
+}
+// ───── how it hangs on to the rest of the game: its programs, its memory, its clock
+const Gore = {
+  programs(P) {
+    P.bead = new Program('bead', VS_BEAD, FS_BEAD);
+    P.stamp = new Program('stamp', VS_STAMP, FS_STAMP);
+    P.chip = new Program('chip', VS_CHIP, FS_CHIP, R.Q.hq ? 'HQ=1' : '');
+    P.wall = new Program('wall', VS_WALL, FS_WALL);
+    P.lens = new Program('lens', VS_LENS, FS_LENS);
+    P.plainW = new Program('plainW', VS_MAIN, FS_MAIN, (R.Q.hq ? 'HQ=1 ' : '') + 'PLAIN=1 CUT=1 WND=1');
+  },
+  init() {
+    Wounds.cap = [8, 12, 16][R.q];
+    Spill.cap = [160, 320, 640][R.q];
+    Spill.q = [0.55, 0.85, 1.25][R.q];
+    Debris.maxPieces = [6, 10, 18][R.q];
+    Debris.cap = [50, 100, 160][R.q];
+    Spill.init();
+    Stains.init();
+    Debris.init();
+    const l = typeof Save !== 'undefined' && Save.note && Save.note('gore');
+    if (l) Wounds.level = l;
+    WallMarks.init();
+    LensDrops.init();
+  },
+  // the hero's sword tells us where its edge is by moving; nobody else has to do anything
+  hook() {
+    if (this.hooked || typeof Player === 'undefined') return;
+    this.hooked = true;
+    const strike = Player.prototype.strike;
+    Player.prototype.strike = function (c, ...r) {
+      let a0 = this.lastA,
+        b0 = this.lastB;
+      const P = this.body,
+        body = !!c.body,
+        a1 = P.blade(c.from === undefined ? 0.12 : c.from),
+        b1 = P.blade(1.32),
+        big = !!(c.heavy || this.state === 'H1');
+      if (!a0 || !b0 || vdist(b0, b1) > 1.6) {
+        // the first moment of a stroke: it came from a little behind and above
+        const w = [-sin(this.yaw) * 0.05, 0.09, -cos(this.yaw) * 0.05];
+        a0 = vadd(a1, vmul(w, 0.3));
+        b0 = vadd(b1, w);
+      }
+      const go = !body;
+      Wounds.swing(
+        go
+          ? { who: this, a0, b0, a1, b1, dt: max(1e-4, G.dt), kind: c.thrust ? 'stab' : 'cut', power: (big ? 1.7 : c.big || this.state === 'L3' ? 1.2 : 1) * (1 + 0.5 * (this.charge || 0)), dent: big ? 0.045 : 0, dentR: 0.13, ed: this.rig.edge, blade: u => P.blade(lerp(0.12, 1.32, u)) }
+          : null,
+      );
+      const x = strike.call(this, c, ...r),
+        w = Wounds.edge && Wounds.edge.on;
+      Wounds.still(max(1e-4, G.dt));
+      if (w) {
+        // the stop, the shake and the hand's jolt follow from what was met and how deep it went
+        G.stop *= w.stop;
+        G.trauma = min(1.25 * G.calm, G.trauma * w.shake);
+        if (Input.buzz) Input.buzz(round(w.buzz));
+      }
+      if (go && !Wounds.blows.some(b => b.on)) Clash.edge(this, a0, b0, a1, b1, max(1e-4, G.dt), big);
+      return x;
+    };
+    const step = Player.prototype.step;
+    if (step)
+      Player.prototype.step = function (f, ...r) {
+        const x = step.call(this, f, ...r),
+          a = this.mo && this.mo.steps && this.mo.steps.f && this.mo.steps.f[f],
+          b = !a && this.rig.feet && this.rig.feet[f];
+        if (a) GoreHero.foot(a.x, a.gy, a.z, this.yaw);
+        else if (b) GoreHero.foot(b.w[0], b.gy, b.w[2], this.yaw);
+        return x;
+      };
+    // whatever lands leaves its mark in the floor
+    if (typeof Impact !== 'undefined') {
+      const land = Impact.land;
+      Impact.land = function (p, m = 1, o = {}) {
+        land.call(this, p, m, o);
+        Debris.scar(p, m, o);
+      };
+      Impact.chips = (p, r, s) => Debris.grit(p, r, s);
+    }
+    // the flare blisters what stands close to it, and sets alight what can burn
+    const flare = G.flarePulse;
+    G.flarePulse = function (p, r) {
+      flare.call(this, p, r);
+      for (const f of this.foes) {
+        if (f.dead || f.dormant || !f.hides) continue;
+        const c = f.core(),
+          d = vdist(c, p) - f.r;
+        if (d > 1.7) continue;
+        const k = 1 - max(0, d) / 1.7;
+        Wounds.burn(f, vmad(c, vnorm(vsub(p, c)), f.r * 0.9), 0.24 + 0.12 * k, 0.55 * k);
+      }
+      Fire.touch(p, 2.4);
+    };
+    const take = Player.prototype.takeHit;
+    if (take)
+      Player.prototype.takeHit = function (h) {
+        const r = take.call(this, h);
+        if (r === 'hit') GoreHero.hit(this, h);
+        return r;
+      };
+  },
+  step(dt) {
+    this.hook();
+    for (const f of G.foes) {
+      if (!f.watched) Wounds.watch(f);
+      if (!f.hides && !f.gone && f.act && G.player && dist2(f.pos, G.player.pos) < 34) {
+        let ok = true;
+        for (const a of f.acts || [f.act]) if (a && a.skin && a.mesh && !a.copies && !Anatomy.soon(a.mesh)) ok = false;
+        if (ok) {
+          Wounds.ready(f);
+          break; // one a frame
+        }
+      }
+    }
+    Wounds.update(dt);
+    Spill.step(dt);
+    Stains.step(dt);
+    Debris.step(dt);
+    BloodWater.step(dt);
+    Fire.step(dt);
+    LensDrops.step(dt);
+    GoreHero.step(dt);
+    // the white flash of a hit would hide the wound at the very moment it opens
+    for (const h of Wounds.hides) if (h.on && h.act.flash) h.act.flash[3] *= 0.3;
+    for (const q of Debris.pieces) R.actors.push(q.act);
+    const at = G.focus || (G.player && G.player.pos);
+    for (const t of Debris.things) if (!t.broken && at && dist2(t.p, at) < 42) R.actors.push(t.act);
+    const p = G.focus || (G.player && G.player.pos);
+    if (p) Stains.flush(p[0], p[2]);
+  },
+  water(p) {
+    const C = BloodWater.c,
+      a = (this.wa = this.wa || new Float32Array(56)),
+      b = (this.wb = this.wb || new Float32Array(56));
+    for (let i = 0; i < C.length; i++) {
+      const q = C[i],
+        s = q.s,
+        c2 = s.c2;
+      a[i * 4] = q.x;
+      a[i * 4 + 1] = q.z;
+      a[i * 4 + 2] = q.r * 1.5;
+      a[i * 4 + 3] = q.k * (0.4 + 0.6 * s.op);
+      for (let c = 0; c < 3; c++) b[i * 4 + c] = (c2 ? lerp(s.col[c], c2[c], 0.6) : s.col[c]) * 1.4;
+      b[i * 4 + 3] = q.sd;
+    }
+    p.set('uBN', C.length);
+    if (C.length) p.set('uBC', a).set('uBK', b);
+  },
+  // small solid things, drawn with the scene
+  solid(VP, eye) {
+    Debris.draw(VP, eye);
+  },
+  // the ground shaders ask for the marks on it
+  ground(p) {
+    if (p.u.uStR) p.set('uStC', Stains.col).set('uStW', Stains.wet).set('uStR', Stains.c[0], Stains.c[1], STAIN_M, Stains.on ? 1 : 0);
+  },
+};
+{
+  const { init, step, draw } = FX; // everything here lives on the same clock as every other effect
+  FX.init = function () {
+    init.call(this);
+    Gore.init();
+  };
+  FX.step = function (dt) {
+    step.call(this, dt);
+    Gore.step(dt);
+  };
+  // the old way of bleeding, still called by creatures and by the hero's finishing blow
+  FX.ichor = function (p, dir, n = 20, c) {
+    const f = Wounds.now || G.foes.find(f => f.blood === c);
+    if (Wounds.now && Wounds.told) return; // the edge itself is throwing it
+    if (f && f.pierced) return Wounds.rip(f, dir);
+    if (f && f.state === 'spit' && Wounds.level !== 'none') return Spill.burst(p, dir, { blood: Wounds.facts(f).blood, amount: n / 26, speed: 3.6 });
+    Spill.burst(p, dir, { blood: f ? Wounds.facts(f).blood : 'brine', amount: n / 20, speed: 3 });
+  };
+  FX.draw = function (c) {
+    draw.call(this, c);
+    WallMarks.draw(c);
+    Spill.draw(c);
+    LensDrops.draw(c);
+  };
+}

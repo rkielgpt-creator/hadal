@@ -79,9 +79,10 @@ files['page.html']=plain.replace(css,head+stamp()+css,1).replace('</body>','<scr
 # page.html is parsed before its deferred scripts run, and shell.js must come after the game's own
 wire=lambda p,b:len(gzip.compress(b,6)) if p.rsplit('.',1)[-1] in ('js','css','json','html','svg','txt') else len(b)
 table={p:[len(b),sha(b),wire(p,b)] for p,b in sorted(files.items())}
-# The whole pictures of surfaces are on a list of their own: only the rich level shows them, every other shows the halves beside them. An updater that does
+# The whole pictures of surfaces are on a list of their own: only the rich level shows them, every other shows the halves beside them. So are the whole packs of
+# which there is one for phones (tools/light.mjs). An updater that does
 # not know the second list (0.7 and older) leaves them out, and the game fetches them when it wants them
-rich={p:table.pop(p) for p in list(table) if p.endswith('.bin') and p[:-4]+'.half.bin' in table}
+rich={p:table.pop(p) for p in list(table) if p.endswith('.bin') and (p[:-4]+'.half.bin' in table or p.replace('data/','data/l-',1) in table)}
 # …and the halves as the cards of most phones take them, for whoever has such a card: a third list, that updaters up to 0.10 leave out in the same way
 pressed={p:table.pop(p) for p in list(table) if p.endswith('.astc.bin')}
 listing=json.dumps({'hash':V,'build':build,'version':now['version'],'files':table,'rich':rich,'pressed':pressed},separators=(',',':')).encode()
@@ -117,4 +118,6 @@ for f in sorted(os.listdir(WEB+'/pages')) if os.path.isdir(WEB+'/pages') else []
     b=rd(f'{WEB}/pages/{f}');put(f,b.replace('{SITE}',SITE).replace('{VERSION}',now['version']).replace('{DATE}',now['date']))
 for f in ('README.md','CREDITS.md'):
     if os.path.exists(f'{R}/{f}'):put(f,rd(f'{R}/{f}'))
-print(f'release {now["version"]} (build {build}, {V}): {len(files)} files, {info["size"]/1e6:.1f} MB, {info["wire"]/1e6:.1f} MB on the wire'+(f', and {sum(t[2] for t in rich.values())/1e6:.1f} MB of whole pictures for Rich' if rich else '')+(f'; one file {len(one)/1e6:.1f} MB' if one else '')+f'; online: {", ".join(sorted(os.listdir(O+"/v"),key=number,reverse=True))}')
+# a phone leaves out the halves it has pressed, and the takes it never opens (src/sys/update.js, list)
+phone=sum(t[2] for p,t in {**table,**pressed}.items() if p.replace('.half.bin','.astc.bin') not in pressed or p in pressed)-sum(t[2] for p,t in table.items() if p.startswith('audio/rest_'))
+print(f'release {now["version"]} (build {build}, {V}): {len(files)} files, a phone fetches {phone/1e6:.1f} MB; {info["size"]/1e6:.1f} MB, {info["wire"]/1e6:.1f} MB on the wire'+(f', and {sum(t[2] for t in rich.values())/1e6:.1f} MB of whole pictures for Rich' if rich else '')+(f'; one file {len(one)/1e6:.1f} MB' if one else '')+f'; online: {", ".join(sorted(os.listdir(O+"/v"),key=number,reverse=True))}')

@@ -9,6 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { forFfmpeg } from '../opus/open.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'),
   SHIP = path.join(ROOT, 'build/snd/ship'),
@@ -21,9 +22,10 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
   ask = process.argv.slice(2),
   group = n => n.replace(/(\D)\d+$/, '$1');
 
-const decode = (from, bytes) =>
-  new Promise((yes, no) => {
-    const p = spawn('ffmpeg', ['-v', 'error', '-i', from, '-f', 'f32le', '-ac', '1', '-ar', String(SR), '-']),
+const decode = async (from, take) => {
+  const [way, bytes] = take ? await forFfmpeg(take) : [['-i', from]];
+  return new Promise((yes, no) => {
+    const p = spawn('ffmpeg', ['-v', 'error', ...way, '-f', 'f32le', '-ac', '1', '-ar', String(SR), '-']),
       out = [];
     p.stdout.on('data', b => out.push(b));
     p.on('error', no);
@@ -34,6 +36,7 @@ const decode = (from, bytes) =>
     p.stdin.on('error', () => {});
     p.stdin.end(bytes);
   });
+};
 
 const HANN = Float64Array.from({ length: N }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / N)),
   COS = Float64Array.from({ length: N / 2 }, (_, i) => Math.cos((2 * Math.PI * i) / N)),

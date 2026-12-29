@@ -1,0 +1,94 @@
+// ───────────────────────── lamps, air and great shadows ─────────────────────────
+const AIR = ['L', 'LC', 'fogA', 'fogB', 'fogD', 'ambU', 'ambD', 'ringC', 'exp', 'sat', 'god', 'skyK']; // what a region's `look` may set on R
+Object.assign(G, {
+  lamps: [], // steady lights a room puts down: { p, c, r, v }. addLamp hands back { remove() }
+  air: {}, // the look of this moment
+  addLamp(o) {
+    const l = { r: 7, v: 0.8, ...o };
+    l.remove = () => listDrop(this.lamps, l);
+    this.lamps.push(l);
+    return l;
+  },
+  // the renderer takes eight: the lantern, flashes, keepers, beacons, creatures near by, then lamps and flames
+  lights(dt) {
+    const p = this.player,
+      b = p.body,
+      L = [];
+    const fl = b.lampOn * b.flick,
+      k = 1 + (p.flareK || 0) * 0.9;
+    L.push({
+      p: vadd(b.flame, [0, 0.02, 0]),
+      c: [3.0 * fl * k * 0.82, 1.42 * fl * k * 0.82, 0.48 * fl * k * 0.82],
+      r: 8.5 + (p.flareK || 0) * 1.2,
+      v: 1,
+    });
+    FX.glows.push({ p: b.flame, s: 0.34 * (1 + (p.flareK || 0) * 0.5), c: vmul([0.62, 0.28, 0.08], fl) });
+    const eye = b.rig.attach(5, [0, 1.75, 0.16]);
+    if (p.lampK > 0.1) FX.glows.push({ p: eye, s: 0.09, c: vmul([0.5, 0.22, 0.05], p.lampK) });
+    for (const f of this.fxl) {
+      f.t -= dt;
+      const q = sat(f.t / f.l);
+      L.push({ p: f.p, c: vmul(f.c, q * q), r: f.r, v: 0.8 });
+    }
+    this.fxl = this.fxl.filter(f => f.t > 0);
+    const shows = f => f.lights && !f.dormant && !f.gone && !f.far;
+    for (const f of this.foes) if (f.keeper && shows(f)) f.lights(L);
+    for (const q of this.beacons)
+      if (q.k > 0.01 && dist2(q.p, p.pos) < 34) L.push({ p: [q.p[0], q.p[1] + q.h, q.p[2]], c: [4.4 * q.k, 2.2 * q.k, 0.8 * q.k], r: 11, v: 1 });
+    for (const f of this.foes) if (!f.keeper && shows(f) && dist2(f.pos, p.pos) < 12) f.lights(L);
+    if (!this._near || (this._nt -= dt) < 0) {
+      this._nt = 0.4;
+      const near = (l, r) =>
+        l
+          .map(f => [dist2(f.p, p.pos), f])
+          .filter(a => a[0] < r)
+          .sort((a, b) => a[0] - b[0]);
+      this._near = near(
+        World.flames.filter(f => f.bowl),
+        15,
+      ).slice(0, 2);
+      this._lamp = near(this.lamps, 22).slice(0, 4);
+    }
+    for (const [, l] of this._lamp) if (L.length < 8) L.push(l);
+    for (const [, f] of this._near)
+      if (L.length < 8)
+        L.push({ p: [f.p[0], f.p[1] + 0.25, f.p[2]], c: vmul([0.35, 1.5, 1.65], (0.62 + 0.1 * n1(this.time * 7 + f.p[2])) * Impact.flame(f.p)), r: 5.5, v: 0.8 });
+    R.lights = L.slice(0, 8);
+  },
+  // the region's look, then what its script makes of it at this moment
+  atmos(dt) {
+    const l = this.air,
+      look = (Regions.defs[this.region] || {}).look || {};
+    for (const k of AIR) if (look[k] !== undefined) l[k] = look[k];
+    if (this.script.mood) this.script.mood(l, dt);
+    for (const k of AIR) if (l[k] !== undefined) R[k] = l[k];
+    this.mirror(l);
+    if (this.lev) {
+      const l = this.lev;
+      l.t += dt;
+      l.x -= cos(l.h) * l.s * dt;
+      l.z -= sin(l.h) * l.s * dt;
+      R.lev = [l.x, l.z, l.h, l.k * smooth(0, 3, l.t)];
+      if (l.t > l.d) {
+        this.lev = null;
+        R.lev = [0, 0, 0, 0];
+      }
+    }
+    R.hurt = this.hurtK = damp(this.hurtK, this.player.hp < 25 && !this.player.dead ? 0.35 : 0, 3, dt);
+  },
+  // wet and polished things reflect the air around them; that small picture is made again once the air has changed enough
+  mirror(l) {
+    const now = [...(l.LC || R.LC), ...(l.fogA || R.fogA), ...(l.fogB || R.fogB), ...(l.ambU || R.ambU)],
+      was = this._air;
+    let d = was ? 0 : 1;
+    if (was) for (let i = 0; i < now.length; i++) d += abs(now[i] - was[i]) / (abs(now[i]) + abs(was[i]) + 0.01) / now.length;
+    if (d < 0.06) return;
+    this._air = now;
+    R.updateEnv();
+  },
+  // something vast swims over, its shadow crossing the ground
+  leviathan(x, z, h, k = 1, s = 7, d = 22) {
+    this.lev = { x, z, h, k, s, d, t: 0 };
+    Snd.play('leviathan', {});
+  },
+});

@@ -228,6 +228,16 @@ const Snd = {
   rates: {},
   // Quiet or dark pieces are kept at a lower rate: half the memory, no loss anyone could hear
   decode(u8, rate) {
+    if (Opus.is(u8)) {
+      const hz = Opus.rate(rate);
+      return Opus.open(u8, hz)
+        .then(ears => {
+          const b = this.ctx.createBuffer(ears.length, ears[0].length, hz);
+          ears.forEach((x, i) => b.copyToChannel(x, i)); // (getChannelData would count it all as the script's as well)
+          return b;
+        })
+        .catch(e => (console.error('a sound that will not open: ' + e.message), null));
+    }
     return new Promise(r => {
       const c = this.ctx,
         buf = u8.slice().buffer;
@@ -246,6 +256,21 @@ const Snd = {
       } catch (e) {
         bad();
       }
+    });
+  },
+  // the same sound at another rate
+  atRate(b, hz) {
+    const A = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!A) return b;
+    return new Promise((yes, no) => {
+      const c = new A(b.numberOfChannels, Math.ceil(b.duration * hz), hz),
+        s = c.createBufferSource();
+      s.buffer = b;
+      s.connect(c.destination);
+      s.start();
+      c.oncomplete = e => yes(e.renderedBuffer);
+      const p = c.startRendering();
+      if (p && p.catch) p.catch(no);
     });
   },
   // A phone's own speaker gives next to nothing below 400 Hz, and a slam that lives down there is no louder on it than a step. So what is deep (SMALL,
@@ -354,9 +379,10 @@ const Snd = {
     const k = this.ix && this.ix.packs[p];
     if (!k) return Promise.resolve();
     if (this.packs[p]) return this.packs[p];
+    // after it its newer takes, and after those the third of them that a phone leaves out (tools/opus/apart.mjs)
     const first = this.fetch(p),
-      more = 'more_' + p;
-    if (this.ix.packs[more]) first.then(() => this.packs[p] === first && this.need(more));
+      next = !/^more_/.test(p) ? 'more_' + p : this.lean ? '' : p.replace('more_', 'rest_');
+    if (this.ix.packs[next]) first.then(() => this.packs[p] === first && this.need(next));
     return first;
   },
   // What is unfolded in play goes through the queue of heavy work (sys/work.js), ahead of ground and everything else: one take begins in one picture and not twenty in
@@ -384,7 +410,7 @@ const Snd = {
                   let b = yield S.decode(u.subarray(a[0], a[0] + a[1]), S.lean ? Math.min(a[5] || 32000, 32000) : a[5] || 0);
                   if (S.lean) b = yield S.overtones(b, SMALL[n.replace(/(\D)\d+$/, '$1')]);
                   if (!b || !S.packs[p]) return;
-                  S.buf[n] = { b, vol: a[2], lufs: a[3], off: S.lead(b, a[4], a[6] || 44100), used: S.now(), from: p.replace(/^more_/, '') };
+                  S.buf[n] = { b, vol: a[2], lufs: a[3], off: S.lead(b, a[4], a[6] || 44100), used: S.now(), from: p.replace(/^(more|rest)_/, '') };
                   S.opened++;
                   // let go of and wanted again before long: it stays twice as long as it did
                   if (S.now() - S.went[n] < 150) S.stay[n] = Math.min(8, 2 * (S.stay[n] || 1));
@@ -425,9 +451,10 @@ const Snd = {
     if (n) this.folded[n]();
   },
   free(p) {
-    if (!this.packs[p] || /^(more_)?(core|moments|things|rare)$/.test(p)) return;
+    if (!this.packs[p] || /^((more|rest)_)?(core|moments|things|rare)$/.test(p)) return;
     delete this.packs[p];
     this.free('more_' + p);
+    this.free('rest_' + p);
     for (const n in this.ix.packs[p].at) delete this.buf[n], delete this.folded[n];
   },
   unlock() {
@@ -630,7 +657,7 @@ const Snd = {
       else if (o.again) return null;
       else if (this.folded[n]) this.folded[n]().then(soon(0.4));
       else {
-        this.asked[w.replace(/^more_/, '')] = t;
+        this.asked[w.replace(/^(more|rest)_/, '')] = t;
         // a bell or a cry may come a little later than a blow
         this.need(w)
           .then(() => !this.buf[n] && this.folded[n] && this.folded[n]())
@@ -1403,12 +1430,12 @@ const Snd = {
     }
     l.sort((a, b) => b.old - a.old);
     for (const q of l) {
-      if (q.old <= 30 && (mb <= (this.lean ? 26 : 90) || q.old < 4)) break;
+      if (q.old <= 30 && (mb <= (this.lean ? 18 : 90) || q.old < 4)) break;
       delete this.buf[q.n];
       this.went[q.n] = t;
       mb -= q.mb;
     }
-    if (this.lean) for (const p in this.packs) if (/^(more_)?(foe|in)_/.test(p) && !(t - this.asked[p.replace(/^more_/, '')] < 60)) this.free(p);
+    if (this.lean) for (const p in this.packs) if (/^((more|rest)_)?(foe|in)_/.test(p) && !(t - this.asked[p.replace(/^(more|rest)_/, '')] < 60)) this.free(p);
     const keep = new Set(this.wanted());
     for (const b of this.bands) for (const n of b.names()) keep.add(n);
     for (const n in this.cells) if (!keep.has(n) && this.cells[n].b) delete this.cells[n];
@@ -1471,7 +1498,7 @@ const Snd = {
       // most of what walks here is drowned, or empty
       want.add('in_drowned').add('in_hollow');
     }
-    for (const p in this.packs) if (!want.has(p) && !want.has(p.replace(/^more_/, ''))) this.free(p);
+    for (const p in this.packs) if (!want.has(p) && !want.has(p.replace(/^(more|rest)_/, ''))) this.free(p);
     for (const p of want) if (p) this.need(p);
     this.echo(this.airOf(typeof World === 'undefined' ? null : World.node, this.pos));
     this.onRoad = 0;
@@ -1595,14 +1622,15 @@ const Snd = {
     const c = this.ctx,
       v = c.createConvolver(),
       g = c.createGain(),
-      sr = o.b.sampleRate,
+      B = o.b.sampleRate === c.sampleRate ? o.b : yield this.atRate(o.b, c.sampleRate), // other sounds may have any rate, an echo only that of the whole
+      sr = B.sampleRate,
       i0 = Math.floor(o.off * sr), // it must start at once
-      all = o.b.length - i0,
+      all = B.length - i0,
       // a phone hears the first 1.2 s of the place, let down gently, for what is missing lies under everything else, and works it out for one ear (wetIn)
       n = this.lean ? Math.min(all, Math.round(1.2 * sr)) : all,
       ears = [];
-    for (let k = 0; k < o.b.numberOfChannels; k++) {
-      ears.push(o.b.getChannelData(k).slice(i0));
+    for (let k = 0; k < B.numberOfChannels; k++) {
+      ears.push(B.getChannelData(k).slice(i0));
       yield;
     }
     // (a loop inside a generator is a slow one: what goes over every sample is a plain function that is given a stretch at a time)

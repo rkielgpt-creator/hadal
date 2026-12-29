@@ -139,8 +139,8 @@ for path, (length, digest, _) in {**whole['files'], **whole.get('rich', {})}.ite
         put(build / ('snd' if kind == 'audio' else 'voice') / 'ship' / name, data)
 for name in packed:
     stem = Path(name).stem
-    if '.' in stem:
-        continue  # a picture: it comes with its pack
+    if '.' in stem or stem.startswith('l-'):
+        continue  # a picture, which comes with its pack, or the pack once more as phones get it (tools/light.mjs)
     meta, raw = unpack(name, packed)
     published[stem] = meta, raw
     if not (build / (stem + '.json')).exists() or not (build / (stem + '.bin')).exists():
@@ -155,7 +155,7 @@ sound = root / 'assets/sound'
 new = json.loads((sound / 'index.json').read_bytes())
 index = json.loads((build / 'snd/ship/index.json').read_bytes())
 for pack in list(index['packs']):
-    if pack.startswith('more_') and pack not in new['packs']:
+    if pack.startswith('rest_') or pack.startswith('more_') and pack not in new['packs']:
         del index['packs'][pack]
 for kind in ('packs', 'cells'):
     index[kind].update(new[kind])
@@ -168,7 +168,31 @@ for pack, q in new['packs'].items():
         old = index['packs'].get(pack.replace('more_', '', 1), {'at': {}})['at']
         for take in [n for n in old if n.rstrip('0123456789') == name]:
             del old[take]
+# What has been pressed into Opus since (tools/opus/press.py) takes the place of the MP3s it was made from. Loudness and the like are said by the list of today
+opus = root / 'assets/opus'
+if (opus / 'index.json').exists():
+    pressed, plain = json.loads((opus / 'index.json').read_bytes()), []
+    for kind in ('packs', 'cells'):
+        for name, q in index[kind].items():
+            file = build / 'snd/ship' / q['f']
+            of, p = q.get('of') or sha256(file.read_bytes()).hexdigest()[:16], pressed[kind].get(name)
+            if not p or p['of'] != of or any(n not in p['at'] for n in q.get('at', {})):
+                if not q.get('of'):
+                    plain.append(name)
+                continue
+            file.unlink()
+            put(build / 'snd/ship' / p['f'], (opus / p['f']).read_bytes())
+            q.update(f=p['f'], of=of)
+            for n, a in q.get('at', {}).items():
+                a[:2] = p['at'][n][:2]
+    if plain:
+        print('Sounds that travel as MP3:', ' '.join(plain), '- far -a "ffmpeg libopus-dev" -g assets/opus python3 tools/opus/press.py')
 (build / 'snd/ship/index.json').write_text(json.dumps(index, separators=(',', ':')))
+# what the list does not name any more (an MP3 of the last release whose Opus lies here) would travel for nothing
+named = {q['f'] for kind in ('packs', 'cells') for q in index[kind].values()} | {'index.json'}
+for file in (build / 'snd/ship').iterdir():
+    if file.name not in named:
+        file.unlink()
 thin()
 subprocess.run(['node', str(root / 'tools/climes.mjs')], check=True)
 print('Assets ready for', v['version'], v['hash'])
