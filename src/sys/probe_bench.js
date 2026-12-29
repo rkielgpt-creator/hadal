@@ -914,6 +914,9 @@ Object.assign(Probe, {
       };
       this.hands(false, true);
       Perf.listen(1);
+      // the place is looked at first: what it sends to the card when it is first drawn is not the fight's
+      this.say('The place');
+      await this.go(1.5);
       // the first blows: what is first drawn now is stutter in play
       this.say('The first blows');
       this.fighting = true;
